@@ -1,0 +1,136 @@
+# =====================================================================
+# Öğrenci Enflasyon Masası — genel ayarlar
+# =====================================================================
+# Bu dosyayı herhangi bir metin düzenleyiciyle açıp değiştirebilirsiniz.
+# Kurallar:
+#   * '#' ile başlayan satırlar açıklamadır, program okumaz.
+#   * Girintiler (baştaki boşluklar) önemlidir; TAB değil BOŞLUK kullanın.
+#   * Ondalık ayırıcı NOKTA'dır: 0.25 (0,25 değil).
+# Değişiklikten sonra kontrol için:  python -m enflasyon kontrol
+# =====================================================================
+
+veritabani:
+  # SQLite dosyası. PostgreSQL'e geçince yalnızca bu satır değişir:
+  #   adres: postgresql://kullanici:sifre@sunucu/enflasyon
+  adres: sqlite:///veri/enflasyon.db
+
+klasorler:
+  ham_veri: veri/ham          # her çekimin ham JSON'u: veri/ham/2026-11-23/...
+  raporlar: veri/raporlar     # eksik veri raporu, dışa aktarımlar
+  manuel_giris: manuel_giris  # ekiplerin doldurduğu CSV'ler buraya konur
+
+# Katalog dosyaları (her biri aynı sütun yapısında birer tablo)
+katalog_dosyalari:
+  - config/katalog/yeme_icme.csv
+  - config/katalog/yeme_icme_manuel.csv
+  - config/katalog/market.csv
+  - config/katalog/ulasim.csv
+  - config/katalog/barinma.csv
+  - config/katalog/egitim_dijital_sosyal.csv
+
+gruplar_dosyasi: config/gruplar.csv
+# Market ürünlerinde hangi marketin ne kadar ağırlık aldığı (Kural 3). Yönetim ekranından düzenlenebilir.
+magaza_agirliklari_dosyasi: config/magaza_agirliklari.csv
+
+# ---------------------------------------------------------------------
+# ENDEKS AĞIRLIKLARI
+# ---------------------------------------------------------------------
+# 1) Anket kategorileri: Anketten gelecek harcama payları. Toplamı 1 olmalı.
+#    Şimdilik YER TUTUCU değerler — anket sonuçları gelince güncellenecek.
+#    Sağlık için henüz ürün yok; ürünü olmayan kategori hesaplanmaz ve
+#    ağırlığı diğerlerine oransal dağıtılır (README'de yazılacak).
+anket_kategorisi_agirliklari:
+  saglik: 0.05
+  ulasim: 0.15
+  barinma: 0.35
+  yemek: 0.35
+  sosyal_yasam: 0.10
+
+# 2) Alt kategoriler: Bir anket kategorisinin içindeki pay. Her anket
+#    kategorisi içinde toplamı 1 olmalı. (YER TUTUCU)
+alt_kategori_agirliklari:
+  yemek:
+    disarida_yeme_icme: 0.50
+    market_gida: 0.50
+  ulasim:
+    sehir_ici: 0.80
+    sehirlerarasi: 0.20
+  barinma:
+    yurt: 0.40
+    kira: 0.45
+    enerji: 0.15
+  sosyal_yasam:
+    egitim_kirtasiye: 0.25
+    dijital_abonelik: 0.35
+    kultur_eglence: 0.40
+  saglik:
+    kisisel_bakim: 1.00
+
+# (Grupların alt kategori içindeki ağırlığı config/gruplar.csv'de,
+#  ürünlerin / mağazaların grup içindeki ağırlığı katalogdaki 'agirlik'
+#  sütunundadır.)
+
+# ---------------------------------------------------------------------
+# ENDEKS YÖNTEMİ (ayrıntılar Adım 4'te ve README'de)
+# ---------------------------------------------------------------------
+endeks:
+  baz_donem: 2026-W48              # baz = 100 kabul edilen hafta
+  grup_ici_yontem: jevons          # ağırlıklı geometrik ortalama
+  # Endekse hangi fiyat girer? (karar: 2026-11-23, bkz. docs/YONTEM.md)
+  #   raf_fiyati   : öğrencinin ÖDEDİĞİ fiyat. Menüde herkese koşulsuz gösterilen
+  #                  indirim dahildir. Kupon, üyelik, ilk sipariş, minimum sepet,
+  #                  banka kartı gibi KOŞULLU indirimler hiçbir zaman dahil değildir.
+  #   normal_fiyat : üstü çizili liste fiyatı (yan seri / sağlamlık kontrolü için)
+  endekste_kullanilan_fiyat: raf_fiyati
+  tasima:
+    # Eksik fiyat için önceki fiyatı "tasinmis" olarak kullan. VARSAYILAN KAPALI (2026-11-24):
+    # taşınan fiyat "değişmedi" sayıldığı için endeksi aşağı çeker. Kapalıyken eksik ürün o hafta
+    # hesaba girmez; grubun değişimi fiyatı gözlenen ürünlerden hesaplanır (bkz. docs/YONTEM.md).
+    acik: false
+    en_fazla_ardisik_donem: 3      # 3 dönemden uzun eksikse taşıma yapılmaz, ürün dışarıda kalır
+  # Fiyatı eksik ürün: fiyatı, grubundaki diğer ürünlerin o haftaki ortalama değişimiyle
+  # tahmin edilir; ürün geri gelince gerçek fiyatı bu tahminle karşılaştırılır. Bu kadar
+  # haftadan uzun eksik kalan ürün hesaptan çıkar (geri gelince yeniden başlar).
+  eksik_fiyat_tahmini_en_fazla_hafta: 3
+
+# ---------------------------------------------------------------------
+# EŞLEŞTİRME VE KONTROL EŞİKLERİ
+# ---------------------------------------------------------------------
+eslestirme:
+  kabul_skoru: 90          # bu ve üstü: otomatik kabul
+  kontrol_skoru: 75        # 75-89 arası: kaydedilir ama "kontrol_edilmeli", endekse girmez
+  belirsizlik_farki: 5     # en iyi iki aday arasındaki skor farkı bundan azsa "kontrol_edilmeli"
+                           # 75 altı: "bulunamadi"
+  soguk_anahtar_kelimeler: [iced, buzlu, soğuk, soguk, cold, frappe, frappuccino]
+  soguk_bolum_kelimeleri: [soğuk kahveler, soğuk içecekler, cold drinks, iced]
+
+uyari:
+  buyuk_fiyat_degisimi_yuzde: 40   # bir haftada ±%40'tan fazla değişim -> kontrol_edilmeli
+
+# ---------------------------------------------------------------------
+# KİBAR SCRAPING
+# ---------------------------------------------------------------------
+cekim:
+  user_agent: "OgrenciEnflasyonMasasi/0.1 (universite ogrenci toplulugu arastirma projesi)"
+  # 2026-11-23 deneyimi: 8-15 sn aralıkla ~15 sayfadan sonra Yemeksepeti engelledi.
+  # 45-90 sn ile 33 sayfa yaklaşık 40 dakika sürer; haftalık otomatik çekim için sorun değil.
+  istekler_arasi_bekleme_sn: [45, 90]   # her sayfa arasında rastgele bekleme
+  zaman_asimi_sn: 45
+  # Sunucu bağlantıyı yanıtsız kapatırsa (çoğu zaman engellemenin habercisi)
+  # bir sonraki sayfadan önce ayrıca bu kadar beklenir. Hiçbir durumda tekrar denenmez.
+  baglanti_kesilince_ek_bekleme_sn: 300
+  engellenince_platformu_durdur: true   # bir sayfada bot koruması görülürse o platformun kalanını o hafta atla
+  tarayici_gorunur: false               # true: Playwright pencereyi açık çalıştırır (headless kapalı)
+  playwright_yedek: true                # gömülü menü verisi bulunamazsa gerçek tarayıcıyla dene
+  konum:                                # Yemeksepeti/TGO menüyü teslimat adresine göre gösterebilir
+    enlem: null                         # SABİT kampüs koordinatı girilecek (bkz. açık sorular)
+    boylam: null
+
+# ---------------------------------------------------------------------
+# MARKET FİYATI (marketfiyati.org.tr — TÜBİTAK BİLGEM)
+# ---------------------------------------------------------------------
+# Kullanım koşulları gereği YAZILI İZİN olmadan bu kaynaktan veri çekilmez.
+# İzin yazısı gelince: yazili_izin: true yapın ve belgenin yerini yazın.
+marketfiyati:
+  yazili_izin: false
+  izin_belgesi: null        # ör. docs/izinler/tubitak_bilgem_izin_2026-12.pdf

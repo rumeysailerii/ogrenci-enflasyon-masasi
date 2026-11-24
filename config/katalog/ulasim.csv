@@ -1,0 +1,4 @@
+urun_id,aktif,anket_kategorisi,grup,marka_isletme,urun,menu_adi,birim_turu,birim_miktar,sicaklik,platform,sube_kodu,kaynak_url,agirlik,cekim_sikligi,baz_fiyat_tl,baz_tarih,not,site_urun_kodu,veri_girisi
+istanbulkart__ogrenci_binis,hayır,ulasim,İstanbulkart,İstanbulkart (İETT),Öğrenci tam biniş (otobüs/metro),,adet,1,,manuel,,,0.7,aylik,,,ÖRNEK – UKOME tarifesinden; ağırlık öğrencilerin kart kullanımına göre,,manuel
+istanbulkart__tam_binis,hayır,ulasim,İstanbulkart,İstanbulkart (İETT),Tam biniş (otobüs/metro),,adet,1,,manuel,,,0.3,aylik,,,ÖRNEK,,manuel
+yht__istanbul_pendik_ankara_ekonomi,hayır,ulasim,YHT,TCDD Taşımacılık,YHT Pendik–Ankara ekonomi (öğrenci/genç),,adet,1,,manuel,,,1,aylik,,,"ÖRNEK – sabit güzergah, sınıf ve satın alma zamanı (ör. 7 gün önce) tanımlanmalı",,manuel

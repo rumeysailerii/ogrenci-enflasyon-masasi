@@ -1,0 +1,196 @@
+"""
+Yönetim ekranının arkasındaki işlemlerin testleri.
+Gerçek kataloğa ve veritabanına DOKUNMAZ: her test projenin geçici bir
+kopyasında (config/ + boş veritabanı) çalışır.
+"""
+import shutil
+from datetime import date, timedelta
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+from sqlalchemy import select
+
+from enflasyon import veritabani as vt
+from enflasyon import yonetim as y
+from enflasyon.katalog import ayarlari_oku, urunleri_oku
+
+PROJE = Path(__file__).resolve().parent.parent
+BUGUN = date.today()
+
+
+@pytest.fixture
+def proje(tmp_path):
+    shutil.copytree(PROJE / "config", tmp_path / "config")
+    (tmp_path / "veri").mkdir()
+    # örnek manuel ürünü aktif yap (katalogda pasif duruyor)
+    y.aktiflik_degistir(tmp_path, "kampus_kantini__cay_ince_belli", True, "test")
+    return tmp_path
+
+
+def _gozlemler(proje, urun_id):
+    with vt.proje_motoru(proje, ayarlari_oku(proje)).connect() as bag:
+        g = vt.fiyat_gozlemleri
+        return bag.execute(select(g).where(g.c.urun_id == urun_id).order_by(g.c.gozlem_id)).mappings().all()
+
+
+def test_sayi_turkce_ondalik():
+    assert y.sayi("12,50", "x") == Decimal("12.50")
+    assert y.sayi("1.299,90 TL", "x") == Decimal("1299.90")
+    with pytest.raises(y.GirisHatasi):
+        y.sayi("on iki", "x")
+
+
+def test_manuel_giris_kaydedilir(proje):
+    r = y.manuel_gozlem_ekle(proje, "kampus_kantini__cay_ince_belli", BUGUN, "15,00",
+                             giren_kisi="Ayşe", belge="foto.jpg")
+    assert r["durum"] == "gecerli"
+    g = [x for x in _gozlemler(proje, "kampus_kantini__cay_ince_belli") if x["veri_kaynagi"] == "manuel"][0]
+    assert Decimal(str(g["raf_fiyati"])) == Decimal("15.00") and g["giren_kisi"] == "Ayşe"
+    assert g["birim_fiyat_birimi"] == "TL/porsiyon" and g["indirimli"] == 0
+
+
+@pytest.mark.parametrize("ek,mesaj", [
+    ({"belge": ""}, "Kanıt zorunlu"),
+    ({"giren_kisi": ""}, "Giren kişi"),
+    ({"normal_fiyat": "10"}, "küçük olamaz"),
+    ({"raf_fiyati": "0"}, "sıfırdan büyük"),
+])
+def test_manuel_giris_kontrolleri(proje, ek, mesaj):
+    arg = dict(raf_fiyati="15", giren_kisi="Ayşe", belge="foto.jpg")
+    arg.update(ek)
+    with pytest.raises(y.GirisHatasi, match=mesaj):
+        y.manuel_gozlem_ekle(proje, "kampus_kantini__cay_ince_belli", BUGUN, **arg)
+
+
+def test_ileri_tarih_ve_pasif_urun_reddedilir(proje):
+    with pytest.raises(y.GirisHatasi, match="ileri"):
+        y.manuel_gozlem_ekle(proje, "kampus_kantini__cay_ince_belli", BUGUN + timedelta(days=1), "15",
+                             giren_kisi="A", belge="b")
+    with pytest.raises(y.GirisHatasi, match="pasif"):
+        y.manuel_gozlem_ekle(proje, "kampus_kantini__su_0_5_l", BUGUN, "15", giren_kisi="A", belge="b")
+
+
+def test_ayni_gun_ikinci_giris_ve_duzeltme(proje):
+    u = "kampus_kantini__cay_ince_belli"
+    y.manuel_gozlem_ekle(proje, u, BUGUN, "15", giren_kisi="A", belge="b")
+    with pytest.raises(y.GirisHatasi, match="zaten"):
+        y.manuel_gozlem_ekle(proje, u, BUGUN, "16", giren_kisi="A", belge="b")
+    y.manuel_gozlem_ekle(proje, u, BUGUN, "16", giren_kisi="A", belge="b", uzerine_yaz=True)
+    gecerli = [x for x in _gozlemler(proje, u) if x["veri_kaynagi"] == "manuel" and not x["gecersiz"]]
+    assert len(gecerli) == 1 and Decimal(str(gecerli[0]["raf_fiyati"])) == Decimal("16.00")
+
+
+def test_indirim_miktar_ve_buyuk_degisim(proje):
+    u = "kampus_kantini__cay_ince_belli"
+    y.manuel_gozlem_ekle(proje, u, BUGUN - timedelta(days=7), "15", giren_kisi="A", belge="b")
+    # %100 artış -> kontrol edilmeli
+    assert y.manuel_gozlem_ekle(proje, u, BUGUN, "30", giren_kisi="A", belge="b")["durum"] == "kontrol_edilmeli"
+    # indirimli giriş
+    r = y.manuel_gozlem_ekle(proje, u, BUGUN - timedelta(days=1), "14", normal_fiyat="15",
+                             giren_kisi="A", belge="b")
+    assert r["durum"] == "gecerli"
+    # farklı miktar -> ürün değişti
+    r = y.manuel_gozlem_ekle(proje, u, BUGUN - timedelta(days=2), "15", miktar="2", giren_kisi="A", belge="b")
+    assert r["durum"] == "urun_degisti"
+
+
+def test_csv_yukleme_turkce_excel(proje):
+    metin = ("urun_id;gozlem_tarihi;raf_fiyati;normal_fiyat;indirimli;miktar;giren_kisi;belge;notlar\n"
+             f"kampus_kantini__cay_ince_belli;{BUGUN};15,50;;hayır;;Ayşe;foto.jpg;\n"
+             f"yok__boyle_urun;{BUGUN};10;;;;Ayşe;foto.jpg;\n"
+             "kampus_kantini__cay_ince_belli;24.11.2026;15;;;;Ayşe;foto.jpg;\n")
+    s = y.manuel_csv_yukle(proje, metin.encode("utf-8"))
+    assert [r["sonuc"] for r in s] == ["gecerli", "HATA", "HATA"]
+
+
+def test_belge_kaydi(proje):
+    yol = y.belge_kaydet(proje, "fis.JPG", b"x", "kampus_kantini__cay_ince_belli", BUGUN)
+    assert (proje / yol).read_bytes() == b"x" and yol.endswith(".jpg")
+    with pytest.raises(y.GirisHatasi):
+        y.belge_kaydet(proje, "virus.exe", b"x", "a__b", BUGUN)
+
+
+def test_grup_agirliklari(proje):
+    # market dışı grup: kantin çayı + su (ikisini de aktif yap)
+    y.aktiflik_degistir(proje, "kampus_kantini__su_0_5_l", True, "test")
+    g = "Çay ve soğuk içecek"
+    y.grup_agirliklarini_kaydet(proje, g, {"kampus_kantini__cay_ince_belli": "0,7", "kampus_kantini__su_0_5_l": "0.3"})
+    ag = {u["urun_id"]: u["agirlik"] for u in y.grup_agirliklari(proje, g)}
+    assert ag["kampus_kantini__cay_ince_belli"] == "0.7"
+    with pytest.raises(y.GirisHatasi, match="toplamı"):
+        y.grup_agirliklarini_kaydet(proje, g, {"kampus_kantini__cay_ince_belli": "0.7", "kampus_kantini__su_0_5_l": "0.4"})
+    assert {u["urun_id"]: u["agirlik"] for u in y.grup_agirliklari(proje, g)}["kampus_kantini__su_0_5_l"] == "0.3"
+    # market grubunda ürün bazında ağırlık girilemez
+    with pytest.raises(y.GirisHatasi, match="market grubu"):
+        y.grup_agirliklarini_kaydet(proje, "Makarna", {"migros__filiz_spagetti_500_g": "1"})
+
+
+def test_magaza_tablosu_ve_turetilen_agirliklar(proje):
+    from enflasyon.agirliklar import kapsama_orani, urun_agirliklari
+    tablo = {s["grup"]: s for s in y.magaza_tablosu(proje)}
+    assert tablo["Makarna"]["bim"] == 0.35 and tablo["Ekmek"]["sok"] == 0.37
+    ag = urun_agirliklari(proje)
+    # Makarna: ŞOK %25 (1 ürün), Migros %5 (1 ürün)
+    assert ag["sok__filiz_spagetti_500_g"] == Decimal("0.25")
+    assert ag["migros__filiz_spagetti_500_g"] == Decimal("0.05")
+    # katalogda BİM ve A101 için manuel satır var -> katalog kapsaması %100;
+    # otomatik çekilen yalnızca ŞOK (%25) + Migros (%5)
+    assert kapsama_orani(proje)["Makarna"] == Decimal("1.000")
+    assert kapsama_orani(proje, sadece_otomatik=True)["Makarna"] == Decimal("0.300")
+    # yüzde ile kaydetme
+    satirlar = y.magaza_tablosu(proje)
+    for s in satirlar:
+        if s["grup"] == "Makarna":
+            s.update(bim=30, a101=30, sok=30, migros=10, carrefoursa=0)
+    y.magaza_tablosunu_kaydet(proje, satirlar)
+    assert urun_agirliklari(proje)["migros__filiz_spagetti_500_g"] == Decimal("0.1")
+    # toplamı %100 olmayan satır reddedilir, dosya değişmez
+    for s in satirlar:
+        if s["grup"] == "Makarna":
+            s.update(bim=50)
+    with pytest.raises(y.GirisHatasi, match="%100"):
+        y.magaza_tablosunu_kaydet(proje, satirlar)
+    assert {s["grup"]: s for s in y.magaza_tablosu(proje)}["Makarna"]["bim"] == 0.30
+    # olmayan grup ve varsayılan satırın silinmesi reddedilir
+    with pytest.raises(y.GirisHatasi, match="grup yok"):
+        y.magaza_tablosunu_kaydet(proje, y.magaza_tablosu(proje) + [{"grup": "Uydurma", "bim": 1}])
+    with pytest.raises(y.GirisHatasi, match="silinemez"):
+        y.magaza_tablosunu_kaydet(proje, [s for s in y.magaza_tablosu(proje) if s["grup"] != "(varsayılan)"])
+
+
+def test_market_urununde_magaza_zorunlu(proje):
+    from enflasyon.katalog import kontrol_et
+    p = proje / "config/katalog/market.csv"
+    p.write_text(p.read_text(encoding="utf-8-sig").replace(",migros,migros,", ",migros,,"), encoding="utf-8-sig")
+    assert any("magaza" in str(b) and b.seviye == "HATA" for b in kontrol_et(proje, sessiz=True))
+
+
+def test_kategori_agirliklari_yorumlar_korunur(proje):
+    anket, alt = y.kategori_agirliklari(proje)
+    anket["yemek"], anket["barinma"] = 0.40, 0.30
+    y.kategori_agirliklarini_kaydet(proje, anket, alt)
+    metin = (proje / "config/ayarlar.yaml").read_text(encoding="utf-8")
+    assert "# Bu dosyayı herhangi bir metin düzenleyiciyle" in metin
+    assert y.kategori_agirliklari(proje)[0]["yemek"] == 0.40
+    anket["yemek"] = 0.9
+    with pytest.raises(y.GirisHatasi, match="toplamı"):
+        y.kategori_agirliklarini_kaydet(proje, anket, alt)
+
+
+def test_urun_ekle_ve_geri_alma(proje):
+    uid = y.urun_ekle(proje, "config/katalog/yeme_icme_manuel.csv", {
+        "marka_isletme": "Kampüs Simitçisi", "urun": "Susamlı Simit", "anket_kategorisi": "yemek",
+        "grup": "Fırın/kahvaltı", "birim_turu": "adet", "birim_miktar": "1", "cekim_sikligi": "haftalik"})
+    assert uid == "kampus_simitcisi__susamli_simit"
+    assert any(u["urun_id"] == uid for u in y.manuel_girilecek_urunler(proje))
+    with pytest.raises(y.GirisHatasi, match="zaten var"):
+        y.urun_ekle(proje, "config/katalog/yeme_icme_manuel.csv", {
+            "marka_isletme": "Kampüs Simitçisi", "urun": "Susamlı Simit", "anket_kategorisi": "yemek",
+            "grup": "Fırın/kahvaltı", "birim_turu": "adet", "birim_miktar": "1", "cekim_sikligi": "haftalik"})
+    # gruplar.csv'de olmayan grup -> katalog kontrolü hata verir, dosya eski haline döner
+    with pytest.raises(y.GirisHatasi, match="kontrolü hata"):
+        y.urun_ekle(proje, "config/katalog/yeme_icme_manuel.csv", {
+            "marka_isletme": "X", "urun": "Y", "anket_kategorisi": "yemek", "grup": "Olmayan Grup",
+            "birim_turu": "adet", "birim_miktar": "1", "cekim_sikligi": "haftalik"})
+    assert not any(u["urun_id"] == "x__y" for u in urunleri_oku(proje, ayarlari_oku(proje)))
