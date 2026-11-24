@@ -1,0 +1,290 @@
+"""
+Katalog CSV'lerini ve ayarlar.yaml'ı okuyup KONTROL eden modül.
+
+Çalıştırmak için (proje klasöründeyken):
+    python -m enflasyon.katalog
+
+Ekip arkadaşları katalogda değişiklik yaptıktan sonra bunu çalıştırmalı.
+"HATA" satırları düzeltilmeden çekim başlamaz; "UYARI" satırları bilgi amaçlıdır.
+"""
+from __future__ import annotations
+
+import csv
+import re
+import sys
+from collections import defaultdict
+from dataclasses import dataclass
+from pathlib import Path
+
+import yaml  # pip install pyyaml
+
+# Katalogda olması ZORUNLU sütunlar. Diğerleri (site_urun_kodu, veri_girisi,
+# boy ...) isteğe bağlıdır; yoksa boş kabul edilir.
+ZORUNLU_SUTUNLAR = [
+    "urun_id", "aktif", "anket_kategorisi", "grup", "marka_isletme", "urun",
+    "birim_turu", "birim_miktar", "platform", "kaynak_url", "agirlik", "cekim_sikligi",
+]
+ANKET_KATEGORILERI = {"saglik", "ulasim", "barinma", "yemek", "sosyal_yasam"}
+BIRIM_TURLERI = {"porsiyon", "adet", "g", "ml", "kwh", "m3"}
+SIKLIKLAR = {"haftalik", "aylik"}
+EVET_HAYIR = {"evet": True, "hayır": False, "hayir": False}
+# Ağırlık toplamı 1'den en fazla bu kadar sapabilir (yuvarlama payı)
+TOLERANS = 0.001
+
+
+@dataclass
+class Bulgu:
+    seviye: str   # "HATA" veya "UYARI"
+    yer: str      # dosya:satır ya da grup adı
+    mesaj: str
+
+    def __str__(self) -> str:
+        return f"[{self.seviye}] {self.yer}: {self.mesaj}"
+
+
+def sayfa_adresi(url: str) -> str:
+    """URL'deki '#bolum' kısmını atar: aynı sayfa tek ziyarette çekilsin diye."""
+    return url.split("#", 1)[0].rstrip("/")
+
+
+def kaynak_kimligi(satir: dict) -> str:
+    """Bir ürünün hangi 'sayfa/kaynak'a ait olduğunu belirler.
+    Ör. yemeksepeti + mdh3 -> 'yemeksepeti__mdh3'."""
+    platform = satir["platform"].strip()
+    if satir.get("sube_kodu"):
+        return f"{platform}__{satir['sube_kodu'].strip()}"
+    if satir.get("kaynak_url"):
+        # ör. https://www.kofteciyusuf.com.tr/menu/ -> resmi_site__kofteciyusuf_com_tr_menu
+        adres = re.sub(r"^https?://(www\.)?", "", sayfa_adresi(satir["kaynak_url"]).lower())
+        return f"{platform}__{re.sub(r'[^a-z0-9]+', '_', adres).strip('_')}"
+    # manuel ürünler: işletme adına göre grupla
+    return f"{platform}__{re.sub(r'[^a-z0-9]+', '_', satir['marka_isletme'].lower())}"
+
+
+def katalog_oku(yol: Path) -> list[dict]:
+    # 'utf-8-sig': Excel'in dosya başına eklediği görünmez işareti (BOM) temizler
+    with yol.open(encoding="utf-8-sig", newline="") as f:
+        okuyucu = csv.DictReader(f)
+        satirlar = []
+        for i, s in enumerate(okuyucu, start=2):  # 1. satır başlık
+            s = {k.strip(): (v or "").strip() for k, v in s.items() if k}
+            s["_yer"] = f"{yol.name}:{i}"
+            satirlar.append(s)
+        return satirlar
+
+
+def ayarlari_oku(proje: Path) -> dict:
+    return yaml.safe_load((proje / "config/ayarlar.yaml").read_text(encoding="utf-8"))
+
+
+def aktif_mi(satir: dict) -> bool:
+    return EVET_HAYIR.get((satir.get("aktif") or "").lower(), False)
+
+
+def urunleri_oku(proje: Path, ayar: dict) -> list[dict]:
+    """Tüm katalog dosyalarındaki satırları tek listede döndürür (kontrol yapmadan)."""
+    urunler = []
+    for dosya in ayar["katalog_dosyalari"]:
+        yol = proje / dosya
+        if yol.exists():
+            for s in katalog_oku(yol):
+                s["_dosya"] = dosya
+                urunler.append(s)
+    return urunler
+
+
+# Mağaza ağırlık tablosundaki sütunlar (katalogda 'magaza' sütununa bunlardan biri yazılır)
+MAGAZALAR = ("bim", "a101", "sok", "migros", "carrefoursa")
+MAGAZA_ADLARI = {"bim": "BİM", "a101": "A101", "sok": "ŞOK", "migros": "Migros", "carrefoursa": "CarrefourSA"}
+VARSAYILAN_GRUP = "(varsayılan)"
+
+
+def _pay(deger: str) -> float:
+    """'0.25', '0,25', '25', '%25' -> 0.25"""
+    metin = (deger or "0").strip().replace("%", "").replace(",", ".")
+    sayi_ = float(metin) if metin else 0.0
+    return sayi_ / 100 if ("%" in (deger or "") or sayi_ > 1) else sayi_
+
+
+def magaza_tablosu_oku(proje: Path, ayar: dict) -> tuple[dict[str, dict[str, float]], list[Bulgu]]:
+    """config/magaza_agirliklari.csv -> {grup: {magaza: pay}}; satır toplamları kontrol edilir."""
+    yol = proje / ayar.get("magaza_agirliklari_dosyasi", "config/magaza_agirliklari.csv")
+    tablo, bulgular = {}, []
+    if not yol.exists():
+        return tablo, bulgular
+    for s in katalog_oku(yol):
+        try:
+            paylar = {m: _pay(s.get(m, "")) for m in MAGAZALAR}
+        except ValueError:
+            bulgular.append(Bulgu("HATA", s["_yer"], "mağaza payları sayı olmalı (ör. 0.25 ya da %25)"))
+            continue
+        if any(p < 0 for p in paylar.values()) or abs(sum(paylar.values()) - 1) > TOLERANS:
+            bulgular.append(Bulgu("HATA", s["_yer"], f"'{s['grup']}' satırının toplamı "
+                                  f"%{sum(paylar.values()) * 100:.1f}; %100 olmalı"))
+        tablo[s["grup"]] = paylar
+    return tablo, bulgular
+
+
+def market_gruplari_bul(urunler: list[dict], tablo: dict) -> set[str]:
+    """Ağırlığı mağaza tablosundan gelen gruplar: tabloda adı geçen ya da
+    katalogda 'magaza' sütunu dolu satırı olan gruplar."""
+    return ({g for g in tablo if g != VARSAYILAN_GRUP}
+            | {s["grup"] for s in urunler if (s.get("magaza") or "").strip()})
+
+
+def kontrol_et(proje: Path, sessiz: bool = False) -> list[Bulgu]:
+    bulgular: list[Bulgu] = []
+    ayar = ayarlari_oku(proje)
+
+    # --- 1) Grup tanımları -------------------------------------------------
+    gruplar = {}
+    for g in katalog_oku(proje / ayar["gruplar_dosyasi"]):
+        gruplar[g["grup"]] = g
+
+    # --- 2) Tüm katalog satırları -------------------------------------------
+    urunler: list[dict] = []
+    for dosya in ayar["katalog_dosyalari"]:
+        yol = proje / dosya
+        if not yol.exists():
+            bulgular.append(Bulgu("UYARI", dosya, "dosya bulunamadı, atlandı"))
+            continue
+        satirlar = katalog_oku(yol)
+        if satirlar:
+            eksik = [s for s in ZORUNLU_SUTUNLAR if s not in satirlar[0]]
+            if eksik:
+                bulgular.append(Bulgu("HATA", dosya, f"eksik sütun(lar): {', '.join(eksik)}"))
+                continue
+        urunler.extend(satirlar)
+
+    gorulen_id: dict[str, str] = {}
+    for s in urunler:
+        yer = s["_yer"]
+        uid = s["urun_id"]
+        # urun_id: küçük harf, rakam, alt çizgi; ve tekil olmalı
+        if not re.fullmatch(r"[a-z0-9_]+__[a-z0-9_]+", uid):
+            bulgular.append(Bulgu("HATA", yer, f"urun_id biçimi hatalı: '{uid}' (marka__urun, Türkçe karakter yok)"))
+        if uid in gorulen_id:
+            bulgular.append(Bulgu("HATA", yer, f"urun_id tekrar ediyor (ilk: {gorulen_id[uid]})"))
+        gorulen_id[uid] = yer
+
+        if s["aktif"].lower() not in EVET_HAYIR:
+            bulgular.append(Bulgu("HATA", yer, f"aktif 'evet' ya da 'hayır' olmalı, '{s['aktif']}' yazılmış"))
+        if s["anket_kategorisi"] not in ANKET_KATEGORILERI:
+            bulgular.append(Bulgu("HATA", yer, f"bilinmeyen anket_kategorisi '{s['anket_kategorisi']}'"))
+        if s["birim_turu"] not in BIRIM_TURLERI:
+            bulgular.append(Bulgu("HATA", yer, f"bilinmeyen birim_turu '{s['birim_turu']}'"))
+        if s["cekim_sikligi"] not in SIKLIKLAR:
+            bulgular.append(Bulgu("HATA", yer, f"cekim_sikligi 'haftalik' ya da 'aylik' olmalı"))
+        for alan in ("birim_miktar", "agirlik"):
+            try:
+                if float(s[alan]) <= 0:
+                    raise ValueError
+            except ValueError:
+                bulgular.append(Bulgu("HATA", yer, f"{alan} pozitif bir sayı olmalı (ondalık ayırıcı nokta): '{s[alan]}'"))
+        if s.get("baz_fiyat_tl"):
+            try:
+                float(s["baz_fiyat_tl"])
+            except ValueError:
+                bulgular.append(Bulgu("HATA", yer, f"baz_fiyat_tl sayı değil: '{s['baz_fiyat_tl']}'"))
+
+        g = gruplar.get(s["grup"])
+        if g is None:
+            bulgular.append(Bulgu("HATA", yer, f"grup '{s['grup']}' config/gruplar.csv'de tanımlı değil"))
+        elif g["anket_kategorisi"] != s["anket_kategorisi"]:
+            bulgular.append(Bulgu("HATA", yer, f"grup '{s['grup']}' gruplar.csv'de '{g['anket_kategorisi']}' kategorisinde"))
+
+        # Gramajlı ürün: adda geçen gramaj katalogdaki miktarla tutarlı mı?
+        m = re.search(r"(\d+(?:[.,]\d+)?)\s*(g|gr|ml)\b", s["urun"], re.I)
+        if m and s["birim_turu"] in {"g", "ml"}:
+            if float(m.group(1).replace(",", ".")) != float(s["birim_miktar"] or 0):
+                bulgular.append(Bulgu("UYARI", yer, f"adda '{m.group(0)}' geçiyor ama birim_miktar={s['birim_miktar']}"))
+        if s["platform"] != "manuel" and EVET_HAYIR.get(s["aktif"].lower()) and not s["kaynak_url"]:
+            bulgular.append(Bulgu("HATA", yer, "aktif otomatik üründe kaynak_url boş"))
+        # Yemeksepeti adresi normalde '/restaurant/<kod>/<ad>-<kod>' biçiminde
+        ys = re.search(r"/restaurant/([a-z0-9]+)/([^/#?]+)", s["kaynak_url"])
+        if ys:
+            if s.get("sube_kodu") and ys.group(1) != s["sube_kodu"]:
+                bulgular.append(Bulgu("HATA", yer, f"URL'deki şube kodu ({ys.group(1)}) sube_kodu ile aynı değil"))
+            if not ys.group(2).endswith(ys.group(1)):
+                bulgular.append(Bulgu("UYARI", yer, "Yemeksepeti adresi alışılmış biçimde değil (sonunda şube kodu yok); tarayıcıda açılıp kontrol edilmeli"))
+
+    # --- 3a) Mağaza ağırlık tablosu (config/magaza_agirliklari.csv) ---------
+    # Market gruplarında ürün ağırlıkları bu tablodan HESAPLANIR (katalogdaki
+    # 'agirlik' sütunu bu gruplarda kullanılmaz). Bkz. enflasyon/agirliklar.py
+    tablo, tablo_bulgulari = magaza_tablosu_oku(proje, ayar)
+    bulgular.extend(tablo_bulgulari)
+    for grup in tablo:
+        if grup != VARSAYILAN_GRUP and grup not in gruplar:
+            bulgular.append(Bulgu("HATA", "magaza_agirliklari.csv",
+                                  f"grup '{grup}' config/gruplar.csv'de tanımlı değil"))
+    market_gruplari = market_gruplari_bul(urunler, tablo)
+    for s in urunler:
+        if s["grup"] in market_gruplari and EVET_HAYIR.get(s["aktif"].lower()):
+            if (s.get("magaza") or "") not in MAGAZALAR:
+                bulgular.append(Bulgu("HATA", s["_yer"], f"market ürününde 'magaza' sütunu boş ya da geçersiz "
+                                      f"('{s.get('magaza', '')}'); şunlardan biri olmalı: {', '.join(MAGAZALAR)}"))
+    for grup in sorted(market_gruplari):
+        paylar = tablo.get(grup) or tablo.get(VARSAYILAN_GRUP)
+        if not paylar:
+            bulgular.append(Bulgu("HATA", f"grup '{grup}'", "mağaza ağırlık tablosunda bu grup da varsayılan satır da yok"))
+            continue
+        gozlenen = {s.get("magaza") for s in urunler if s["grup"] == grup and EVET_HAYIR.get(s["aktif"].lower())}
+        eksik = [f"{m} %{paylar[m] * 100:g}" for m in MAGAZALAR if paylar.get(m, 0) > 0 and m not in gozlenen]
+        if eksik and gozlenen:
+            bulgular.append(Bulgu("UYARI", f"grup '{grup}'", "şu marketlerin payı için aktif ürün yok (manuel giriş "
+                                  "ya da 'kapsam dışı'): " + ", ".join(eksik)))
+
+    # --- 3b) Grup içi ağırlıklar (market dışı gruplar) -----------------------
+    # Sadece AKTİF ürünler sayılır. Toplam 1 olmalı; tek istisna: gruptaki
+    # tüm ağırlıklar birbirine eşitse (ör. hepsi 1) "eşit ağırlık" kabul edilir.
+    grup_agirlik: dict[str, list[float]] = defaultdict(list)
+    for s in urunler:
+        if EVET_HAYIR.get(s["aktif"].lower()) and s["grup"] not in market_gruplari:
+            try:
+                grup_agirlik[s["grup"]].append(float(s["agirlik"]))
+            except ValueError:
+                pass
+    for grup, ag in grup_agirlik.items():
+        toplam = sum(ag)
+        if len(set(ag)) == 1:
+            continue  # hepsi eşit -> eşit ağırlık
+        if abs(toplam - 1) > TOLERANS:
+            bulgular.append(Bulgu("HATA", f"grup '{grup}'", f"aktif ürün ağırlıklarının toplamı {toplam:.3f}, 1 olmalı"))
+
+    # --- 4) Grup -> alt kategori -> anket kategorisi ağırlıkları ------------
+    # Bir alt kategorideki grupların hepsi aynı ağırlıktaysa (ör. hepsi 1) eşit ağırlık sayılır.
+    alt_degerler: dict[str, list[float]] = defaultdict(list)
+    for g in gruplar.values():
+        alt_degerler[g["alt_kategori"]].append(float(g["agirlik"]))
+    for alt, degerler in alt_degerler.items():
+        t = sum(degerler)
+        if len(set(degerler)) > 1 and abs(t - 1) > TOLERANS:
+            bulgular.append(Bulgu("HATA", f"alt kategori '{alt}'", f"gruplar.csv'deki grup ağırlıklarının toplamı {t:.3f}, 1 olmalı"))
+    for kat, altlar in ayar["alt_kategori_agirliklari"].items():
+        t = sum(altlar.values())
+        if abs(t - 1) > TOLERANS:
+            bulgular.append(Bulgu("HATA", f"ayarlar.yaml/{kat}", f"alt kategori ağırlıkları toplamı {t:.3f}, 1 olmalı"))
+    t = sum(ayar["anket_kategorisi_agirliklari"].values())
+    if abs(t - 1) > TOLERANS:
+        bulgular.append(Bulgu("HATA", "ayarlar.yaml", f"anket kategorisi ağırlıkları toplamı {t:.3f}, 1 olmalı"))
+
+    # --- 5) Özet ---------------------------------------------------------------
+    aktif = [s for s in urunler if EVET_HAYIR.get(s["aktif"].lower())]
+    sayfalar = {kaynak_kimligi(s) for s in aktif if s["platform"] != "manuel"}
+    if not sessiz:
+        print(f"Toplam {len(urunler)} ürün, {len(aktif)} aktif, {len(sayfalar)} farklı sayfa çekilecek.")
+    return bulgular
+
+
+def ana() -> int:
+    proje = Path(__file__).resolve().parent.parent
+    bulgular = kontrol_et(proje)
+    for b in bulgular:
+        print(b)
+    hata = sum(b.seviye == "HATA" for b in bulgular)
+    print(f"\n{hata} hata, {len(bulgular) - hata} uyarı.")
+    return 1 if hata else 0
+
+
+if __name__ == "__main__":
+    sys.exit(ana())

@@ -1,0 +1,3 @@
+urun_id,aktif,anket_kategorisi,grup,marka_isletme,urun,menu_adi,birim_turu,birim_miktar,sicaklik,platform,sube_kodu,kaynak_url,agirlik,cekim_sikligi,baz_fiyat_tl,baz_tarih,not,site_urun_kodu,veri_girisi
+kyk__yurt_aylik_ucret,hayır,barinma,KYK yurt,KYK,Yurt aylık ücreti (oda tipi seçilecek),,adet,1,,manuel,,,1,aylik,,,ÖRNEK – oda tipi sabit tutulmalı,,manuel
+epdk__elektrik_mesken_tarifesi,hayır,barinma,Elektrik,EPDK,Mesken elektrik tarifesi (tek zamanlı),,kwh,1,,manuel,,,1,aylik,,,ÖRNEK – EPDK tarife tablosundan; vergiler dahil son kullanıcı fiyatı,,manuel

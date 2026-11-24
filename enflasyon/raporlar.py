@@ -1,0 +1,106 @@
+"""
+Haftalık EKSİK VERİ RAPORU.
+
+Seçilen hafta için fiyatı endekse girebilecek durumda OLMAYAN her aktif ürünü
+listeler ve nedenini Türkçe açıklar. İki işe yarar:
+  1) Otomatik çekimde neyin ters gittiğini görmek (bulunamadı, engellendi, ...).
+  2) Gönüllüler için "bu hafta elle girilecek fiyatlar" kontrol listesi.
+
+Aylık izlenen ürünler o AY içinde geçerli bir fiyatı varsa eksik sayılmaz.
+"""
+from __future__ import annotations
+
+import csv
+from collections import Counter
+from datetime import date
+from pathlib import Path
+
+from sqlalchemy import select
+
+from . import veritabani as vt
+from .endeks import hafta_ayi, hafta_baslangici, hafta_kodu
+from .katalog import aktif_mi, ayarlari_oku, urunleri_oku
+
+NEDENLER = {
+    "bulunamadi": "Sitede/menüde bulunamadı",
+    "stokta_yok": "Stokta yok",
+    "kapali": "Restoran kapalı, menü görünmüyor",
+    "engellendi": "Site erişimi engelledi (bot koruması)",
+    "kontrol_edilmeli": "Eşleşme ya da fiyat onay bekliyor (Onay bekleyenler sayfası)",
+    "urun_degisti": "Ürün değişmiş (gramaj/boy) — katalog güncellenmeli",
+    "hata": "Teknik hata (loglara bakın)",
+    None: None,  # aşağıda veri girişine göre doldurulur
+}
+
+
+def eksik_veri_raporu(proje: Path, hafta: str | None = None, test_dahil: bool = False) -> list[dict]:
+    ayar = ayarlari_oku(proje)
+    hafta = hafta or hafta_kodu(date.today())
+    ay = hafta_ayi(hafta)
+    urunler = {u["urun_id"]: u for u in urunleri_oku(proje, ayar) if aktif_mi(u)}
+    g, c, k = vt.fiyat_gozlemleri, vt.sayfa_cekimleri, vt.calismalar
+    with vt.proje_motoru(proje, ayar).connect() as bag:
+        satirlar = bag.execute(
+            select(g.c.urun_id, g.c.gozlem_tarihi, g.c.gozlem_id, g.c.durum, g.c.veri_kaynagi, g.c.notlar, k.c.tur)
+            .join(c, g.c.cekim_id == c.c.cekim_id, isouter=True)
+            .join(k, c.c.calisma_id == k.c.calisma_id, isouter=True)
+            .where(g.c.gecersiz == 0)).mappings().all()
+
+    bu_donem: dict[str, list] = {}
+    son_gecerli: dict[str, str] = {}
+    for s in satirlar:
+        if s["urun_id"] not in urunler or (s["tur"] == "test" and not test_dahil):
+            continue
+        t = date.fromisoformat(s["gozlem_tarihi"])
+        if s["durum"] == "gecerli" and s["veri_kaynagi"] != "baz":
+            son_gecerli[s["urun_id"]] = max(son_gecerli.get(s["urun_id"], ""), s["gozlem_tarihi"])
+        aylik = urunler[s["urun_id"]]["cekim_sikligi"] == "aylik"
+        if (aylik and f"{t.year}-{t.month:02d}" == ay) or (not aylik and hafta_kodu(t) == hafta):
+            bu_donem.setdefault(s["urun_id"], []).append(s)
+
+    rapor = []
+    for uid, u in sorted(urunler.items(), key=lambda x: (x[1]["anket_kategorisi"], x[1]["grup"], x[0])):
+        gozlemler = [s for s in bu_donem.get(uid, []) if s["veri_kaynagi"] != "baz"]
+        if any(s["durum"] == "gecerli" for s in gozlemler):
+            continue
+        manuel = u["platform"] == "manuel" or (u.get("veri_girisi") or "") == "manuel"
+        if gozlemler:
+            son = max(gozlemler, key=lambda s: (s["gozlem_tarihi"], s["gozlem_id"]))
+            durum, neden = son["durum"], NEDENLER.get(son["durum"]) or son["durum"]
+            ayrinti = (son["notlar"] or "")[:200]
+        else:
+            durum = "gozlem_yok"
+            neden = ("Manuel giriş bekleniyor" if manuel else "Bu dönem çekilmedi (çekim çalışmadı ya da atlandı)")
+            ayrinti = ""
+        sonuncu = son_gecerli.get(uid)
+        hafta_once = None
+        if sonuncu:
+            hafta_once = (hafta_baslangici(hafta) - hafta_baslangici(hafta_kodu(date.fromisoformat(sonuncu)))).days // 7
+        rapor.append({
+            "donem": ay if u["cekim_sikligi"] == "aylik" else hafta,
+            "urun_id": uid, "anket_kategorisi": u["anket_kategorisi"], "grup": u["grup"],
+            "isletme_magaza": u["marka_isletme"], "urun": u["urun"], "platform": u["platform"],
+            "veri_girisi": "manuel" if manuel else "otomatik", "durum": durum, "neden": neden,
+            "ayrinti": ayrinti, "son_gecerli_fiyat_tarihi": sonuncu or "",
+            "kac_haftadir_eksik": hafta_once if hafta_once is not None else "",
+            "kaynak_url": u.get("kaynak_url") or "",
+        })
+    return rapor
+
+
+def ozet(rapor: list[dict]) -> dict[str, int]:
+    return dict(Counter(r["neden"] for r in rapor).most_common())
+
+
+def rapor_yaz(proje: Path, rapor: list[dict], hafta: str) -> Path | None:
+    if not rapor:
+        return None
+    ayar = ayarlari_oku(proje)
+    klasor = proje / ayar["klasorler"]["raporlar"]
+    klasor.mkdir(parents=True, exist_ok=True)
+    yol = klasor / f"eksik_veri_{hafta}.csv"
+    with yol.open("w", encoding="utf-8-sig", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rapor[0].keys()))
+        w.writeheader()
+        w.writerows(rapor)
+    return yol

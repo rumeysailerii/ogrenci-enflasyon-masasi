@@ -1,0 +1,25 @@
+# --- Gizli bilgiler: ASLA depoya girmez ---
+.env
+.env.*
+!.env.ornek
+
+# --- Programın ürettiği veriler (veritabanı, ham sayfalar, raporlar, kanıt fotoğrafları, loglar) ---
+# Kişisel bilgi (giren kişi adları, fotoğraflar) ve üçüncü taraf sayfa kopyaları içerir.
+veri/*
+!veri/ham/
+!veri/raporlar/
+veri/ham/*
+veri/raporlar/*
+!veri/ham/.gitkeep
+!veri/raporlar/.gitkeep
+*.db
+*.sqlite
+
+# --- Python ---
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# --- Sistem ---
+.DS_Store
