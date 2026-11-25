@@ -69,3 +69,35 @@ Ekran ayarları `.streamlit/config.toml` dosyasındadır.
 * Şifre sızdıysa: Supabase'de `alter role enflasyon_okur with password '…'` ile değiştirip
   Streamlit Secrets'ı güncelleyin.
 * Ekranı kapatmak: share.streamlit.io → uygulama → **Delete**.
+
+## İsteğe bağlı: yönetici bölümünü de internete açmak
+
+Ekip, fiyat girişini bilgisayardaki pano yerine internetteki siteden de yapabilir. Bunun bedeli,
+Streamlit'e **tam yetkili** veritabanı adresinin verilmesidir: Streamlit ya da GitHub hesabı ele
+geçirilirse veritabanının tamamı açığa çıkar. İki hesapta da iki adımlı doğrulamayı açın.
+
+Streamlit > uygulama > ⋮ > Settings > Secrets içeriği şöyle olur (`ENFLASYON_YONETICI_KAPALI` satırı **silinir**):
+
+```toml
+ENFLASYON_BULUT = "1"
+ENFLASYON_OKUR_DB_ADRES = "postgresql://enflasyon_okur.<proje kodu>:<okur şifresi>@<pooler adresi>:5432/postgres"
+ENFLASYON_DB_ADRES = "postgresql://postgres.<proje kodu>:<veritabanı şifresi>@<pooler adresi>:5432/postgres"
+ENFLASYON_YONETICI_SIFRE_OZETI = "<.env dosyasındaki aynı adlı satırın değeri>"
+```
+
+* `ENFLASYON_DB_ADRES` ve `ENFLASYON_YONETICI_SIFRE_OZETI` değerlerini bilgisayardaki `.env` dosyasından
+  kopyalayın. Şifrenin kendisi değil yalnızca **özeti** girilir; giriş şifresi bilgisayardakiyle aynıdır.
+* Okur sayfaları yine yalnızca okur kullanıcısıyla bağlanır.
+* Arka arkaya 5 yanlış şifreden sonra giriş 15 dakika kapanır.
+
+İnternetteki yönetici kopyasında (`ENFLASYON_BULUT=1`):
+
+| Çalışır | Yalnızca görüntülenir (bilgisayardan yapın, GitHub'a gönderin) |
+|---|---|
+| Manuel fiyat girişi (tek / CSV), geçersiz yapma | Onay bekleyen eşleşmeler |
+| Kanıt fotoğrafı / PDF — Supabase'deki kapalı `belgeler` tablosuna kaydedilir | Mağaza ve kategori ağırlıkları |
+| Canlı endeks, gruplar, en çok artanlar, eksik veri | Ürün ekleme, aktif / pasif yapma |
+| Hesapla ve yayımla, Excel indir | |
+
+İnternetteki kopya **GitHub'daki** katalog ve ağırlık dosyalarıyla hesaplar. Bilgisayarda ürün ya da
+ağırlık değiştirdiyseniz, internetten yayımlamadan önce o değişikliği GitHub'a gönderin.

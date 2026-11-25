@@ -27,6 +27,14 @@ def _hata_goster(e: Exception) -> None:
     st.error(str(e))
 
 
+def _yalniz_goruntule() -> None:
+    """İnternetteki kopyada dosyaya yazan sayfaların başına konur."""
+    if y.bulut_modu(PROJE):
+        st.info("🔒 **İnternetteki kopyada bu sayfa yalnızca görüntülenir.** Buradaki değişiklikler katalog ve "
+                "ağırlık dosyalarına yazılır; o dosyalar internette kalıcı değildir. Değişikliği bilgisayardaki "
+                "panodan yapıp GitHub'a gönderin.")
+
+
 # ---------------------------------------------------------------------------
 # Kenar çubuğu: katalog sağlığı
 # ---------------------------------------------------------------------------
@@ -116,6 +124,16 @@ def sayfa_manuel():
             st.info("Henüz manuel giriş yok.")
         else:
             st.dataframe(pd.DataFrame(kayitlar), hide_index=True, width="stretch")
+            db_belgeler = [k for k in kayitlar if (k["belge"] or "").startswith(y.DB_BELGE_ONEKI)]
+            if db_belgeler:
+                with st.expander("İnternetten yüklenen kanıtları indir"):
+                    sec = st.selectbox("Gözlem", db_belgeler, key="belge_sec",
+                                       format_func=lambda k: f"{k['gozlem_id']} · {k['urun_id']} · {k['gozlem_tarihi']}")
+                    b = y.belge_getir(PROJE, sec["belge"])
+                    if b:
+                        st.download_button("Kanıtı indir", b[1], file_name=b[0])
+                    else:
+                        st.warning("Kanıt bulunamadı.")
             with st.form("gecersiz_form"):
                 st.write("Yanlış bir girişi **silmeden** geçersiz yapın (kayıt saklanır, endekse girmez).")
                 gid = st.selectbox("Gözlem no", [k["gozlem_id"] for k in kayitlar if not k["gecersiz"]])
@@ -133,6 +151,7 @@ def sayfa_manuel():
 # ---------------------------------------------------------------------------
 def sayfa_onay():
     st.header("Onay bekleyen eşleşmeler")
+    _yalniz_goruntule()
     st.write("Otomatik çekimde menüde bulunan ad katalogdakinden farklı ya da belirsizse ürün **kontrol edilmeli** "
              "olur ve endekse girmez. Doğruysa onaylayın: menüdeki ad ve ürün kodu kataloğa yazılır, sonraki "
              "haftalarda ürün kodla birebir eşleşir.")
@@ -169,6 +188,7 @@ def sayfa_magaza():
     from enflasyon.agirliklar import kapsama_orani
     from enflasyon.katalog import MAGAZA_ADLARI, MAGAZALAR
     st.header("Mağaza ağırlıkları")
+    _yalniz_goruntule()
     pazar, diger = st.tabs(["Market payları (tablo)", "Diğer gruplar (ürün bazında)"])
 
     with pazar:
@@ -245,6 +265,7 @@ def sayfa_magaza():
 # ---------------------------------------------------------------------------
 def sayfa_kategori():
     st.header("Kategori ağırlıkları")
+    _yalniz_goruntule()
     st.write("Anketten gelen harcama payları. Her tabloda **toplam 1** olmalı.")
     anket, alt = y.kategori_agirliklari(PROJE)
     st.subheader("Anket kategorileri")
@@ -276,6 +297,7 @@ def sayfa_kategori():
 # ---------------------------------------------------------------------------
 def sayfa_urunler():
     st.header("Ürünler")
+    _yalniz_goruntule()
     ayar = ayarlari_oku(PROJE)
     katalog = urunleri_oku(PROJE, ayar)
     c1, c2 = st.columns(2)
@@ -555,6 +577,9 @@ def sayfa_disa_aktar():
     st.write("Haftalık otomatik iş bunları kendisi yapar. Elle bir düzeltme (manuel giriş, onay) yaptıktan "
              "sonra endeksi yeniden hesaplamak için burayı kullanın.")
     st.info("**Hesapla ve kaydet = yayımla.** Kaydedilen son hesaplama okur sayfalarında görünür.")
+    if y.bulut_modu(PROJE):
+        st.warning("İnternetteki kopya **GitHub'daki** katalog ve ağırlık dosyalarıyla hesaplar. Bilgisayarda ürün "
+                   "ya da ağırlık değiştirdiyseniz, yayımlamadan önce o değişikliği GitHub'a gönderin.")
     if st.button("Endeksi hesapla ve kaydet (yayımla)", type="primary"):
         s = endeks_calistir(PROJE)
         st.cache_data.clear()

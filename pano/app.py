@@ -39,7 +39,23 @@ def yonetici_kapali() -> bool:
     return deger.strip().lower() in ("1", "evet", "true", "yes")
 
 
-AKTARILAN_SIRLAR = (YONETICI_KAPALI_DEGISKENI, "ENFLASYON_OKUR_DB_ADRES")
+AKTARILAN_SIRLAR = (YONETICI_KAPALI_DEGISKENI, "ENFLASYON_OKUR_DB_ADRES", "ENFLASYON_DB_ADRES",
+                    "ENFLASYON_YONETICI_SIFRE_OZETI", "ENFLASYON_BULUT")
+GIRIS_DENEME_SINIRI = 5          # bu kadar yanlış denemeden sonra…
+GIRIS_KILIT_SURESI = 15 * 60     # …giriş bu kadar saniye kapanır (tüm ziyaretçiler için)
+
+
+@st.cache_resource
+def _yanlis_denemeler() -> list[float]:
+    """Sunucu genelinde son yanlış şifre denemelerinin zamanları (sayfa yenilense de silinmez)."""
+    return []
+
+
+def giris_kilitli_mi(simdi: float | None = None) -> bool:
+    simdi = time.time() if simdi is None else simdi
+    denemeler = _yanlis_denemeler()
+    denemeler[:] = [t for t in denemeler if simdi - t < GIRIS_KILIT_SURESI]
+    return len(denemeler) >= GIRIS_DENEME_SINIRI
 
 
 def sirlari_ortama_aktar(sirlar=None) -> None:
@@ -84,12 +100,17 @@ def sayfa_giris():
                    "(şifre ekranda görünmez, .env dosyasına yalnızca özeti yazılır), sonra sayfayı yenileyin:")
         st.code(".venv/bin/python -m enflasyon yonetici-sifresi", language="bash")
         return
+    if giris_kilitli_mi():
+        st.error(f"Çok sayıda yanlış şifre denendi; giriş {GIRIS_KILIT_SURESI // 60} dakikalığına kapatıldı. "
+                 "Sonra yeniden deneyin.")
+        return
     with st.form("giris"):
         sifre = st.text_input("Şifre", type="password")
         if st.form_submit_button("Giriş yap", type="primary"):
             if yetki.dogrula(sifre, ozet):
                 st.session_state["yonetici"] = True
                 st.rerun()
+            _yanlis_denemeler().append(time.time())
             time.sleep(1.5)   # art arda tahmin denemesini yavaşlatır
             st.error("Şifre yanlış.")
 

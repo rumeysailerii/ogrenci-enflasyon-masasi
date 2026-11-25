@@ -311,3 +311,13 @@ def test_okur_ekrani_hata_nedenini_gosterir(tmp_path, monkeypatch):
     hatalar = " ".join(e.value for e in at.error)
     assert "Veriye şu an ulaşılamıyor" in hatalar
     assert "Neden:" in hatalar and "tanımlı değil" in hatalar
+
+
+def test_giris_kilidi_bes_yanlis_denemeden_sonra(monkeypatch):
+    from pano import app
+    app._yanlis_denemeler().clear()
+    assert not app.giris_kilitli_mi(simdi=1000.0)
+    app._yanlis_denemeler().extend([1000.0] * app.GIRIS_DENEME_SINIRI)
+    assert app.giris_kilitli_mi(simdi=1001.0)
+    assert not app.giris_kilitli_mi(simdi=1000.0 + app.GIRIS_KILIT_SURESI + 1)
+    app._yanlis_denemeler().clear()
