@@ -416,11 +416,12 @@ def calistir(proje: Path, test_dahil: bool = False, fiyat_alani: str | None = No
     zaman = vt.simdi()
     with motor.begin() as bag:
         hid = (bag.execute(select(func.max(vt.endeks_degerleri.c.hesaplama_id))).scalar() or 0) + 1
-        for s in satirlar:
-            bag.execute(insert(vt.endeks_degerleri).values(
-                hesaplama_id=hid, seviye=s["seviye"], kod=s["kod"], donem=s["donem"], endeks=s["endeks"],
-                gozlem_sayisi=s["kullanilan_urun"], tasinan_sayisi=s["tasinan_urun"],
-                hesaplama_zamani=zaman, yontem_surumu=surum, durum=s["durum"]))
+        # Toplu yazım: uzak veritabanında (Supabase) her satır ayrı gidiş-dönüş olmasın
+        kayitlar = [dict(hesaplama_id=hid, seviye=s["seviye"], kod=s["kod"], donem=s["donem"], endeks=s["endeks"],
+                         gozlem_sayisi=s["kullanilan_urun"], tasinan_sayisi=s["tasinan_urun"],
+                         hesaplama_zamani=zaman, yontem_surumu=surum, durum=s["durum"]) for s in satirlar]
+        for i in range(0, len(kayitlar), 1000):
+            bag.execute(insert(vt.endeks_degerleri), kayitlar[i:i + 1000])
     rapor = proje / ayar["klasorler"]["raporlar"]
     rapor.mkdir(parents=True, exist_ok=True)
     ek = "_liste" if alan == "normal_fiyat" else ""
