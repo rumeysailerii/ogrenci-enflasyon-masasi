@@ -25,7 +25,7 @@ ZORUNLU_SUTUNLAR = [
     "birim_turu", "birim_miktar", "platform", "kaynak_url", "agirlik", "cekim_sikligi",
 ]
 ANKET_KATEGORILERI = {"saglik", "ulasim", "barinma", "yemek", "sosyal_yasam"}
-BIRIM_TURLERI = {"porsiyon", "adet", "g", "ml", "kwh", "m3"}
+BIRIM_TURLERI = {"porsiyon", "adet", "g", "ml", "kwh", "m3", "m2"}
 SIKLIKLAR = {"haftalik", "aylik"}
 EVET_HAYIR = {"evet": True, "hayır": False, "hayir": False}
 # Ağırlık toplamı 1'den en fazla bu kadar sapabilir (yuvarlama payı)

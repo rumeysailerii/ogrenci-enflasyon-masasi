@@ -311,7 +311,7 @@ def sayfa_urunler():
             urun = c2.text_input("Ürün (marka, boy, gramaj dahil)", placeholder="ör. Susamlı Simit")
             c3, c4, c5 = st.columns(3)
             grup = c3.selectbox("Grup", [g["grup"] for g in gruplar])
-            birim = c4.selectbox("Birim türü", ["adet", "porsiyon", "g", "ml", "kwh", "m3"])
+            birim = c4.selectbox("Birim türü", ["adet", "porsiyon", "g", "ml", "kwh", "m3", "m2"])
             miktar = c5.text_input("Birim miktar", value="1")
             c6, c7 = st.columns(2)
             siklik = c6.selectbox("Sıklık", ["haftalik", "aylik"])

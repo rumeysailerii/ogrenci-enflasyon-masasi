@@ -22,7 +22,13 @@ Yemekhane,disarida_yeme_icme,yemek,0.05,TL/porsiyon,üniversite yemekhanesi / KY
 Şehirlerarası otobüs,sehirlerarasi,ulasim,0.5,TL/adet,
 YHT,sehirlerarasi,ulasim,0.5,TL/adet,
 KYK yurt,yurt,barinma,1,TL/adet,aylık ücret
-Kira,kira,barinma,1,TL/adet,ilan ortalaması – kaynak kararı bekleniyor
+Kira – Marmara Göztepe,kira,barinma,1,TL/m²,"kiralık ilan m² fiyatı (mahalle); Marmara Üniversitesi Göztepe kampüsü çevresi"
+Kira – YTÜ Davutpaşa,kira,barinma,1,TL/m²,"kiralık ilan m² fiyatı (mahalle); Yıldız Teknik Üniversitesi Davutpaşa kampüsü çevresi"
+Kira – YTÜ Yıldız,kira,barinma,1,TL/m²,"kiralık ilan m² fiyatı (mahalle); Yıldız Teknik Üniversitesi Beşiktaş (Yıldız) kampüsü çevresi"
+Kira – Boğaziçi,kira,barinma,1,TL/m²,"kiralık ilan m² fiyatı (mahalle); Boğaziçi Üniversitesi Güney/Kuzey kampüs çevresi"
+Kira – İTÜ Ayazağa,kira,barinma,1,TL/m²,"kiralık ilan m² fiyatı (mahalle); İTÜ Ayazağa kampüsü çevresi"
+Kira – İstanbul Ü. Beyazıt,kira,barinma,1,TL/m²,"kiralık ilan m² fiyatı (mahalle); İstanbul Üniversitesi Beyazıt kampüsü çevresi"
+Kira – şehir geneli,kira,barinma,1,TL/m²,"kiralık ilan m² fiyatı (mahalle); Ankara/İzmir şehir ortalaması; mahalle seçimi bekleniyor"
 Elektrik,enerji,barinma,0.5,TL/kWh,tarife
 Doğalgaz,enerji,barinma,0.5,TL/m3,tarife
 Dijital abonelik,dijital_abonelik,sosyal_yasam,1,TL/adet,Spotify / Netflix / YouTube Premium öğrenci
