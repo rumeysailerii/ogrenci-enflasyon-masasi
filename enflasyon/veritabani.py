@@ -303,16 +303,20 @@ def katalogu_esitle(motor: Engine, katalog: list[dict]) -> list[str]:
     mesajlar = []
     zaman = simdi()
     with motor.begin() as bag:
+        # Uzak veritabanında her ürün için ayrı sorgu yavaş: mevcut kayıtlar bir kerede okunur
+        kaynak_var = {k for (k,) in bag.execute(select(kaynaklar.c.kaynak_id))}
+        db_urunler = {r["urun_id"]: r for r in bag.execute(select(urunler)).mappings()}
         for s in katalog:
             kid = kaynak_kimligi(s)
-            if bag.execute(select(kaynaklar.c.kaynak_id).where(kaynaklar.c.kaynak_id == kid)).first() is None:
+            if kid not in kaynak_var:
+                kaynak_var.add(kid)
                 bag.execute(insert(kaynaklar).values(
                     kaynak_id=kid, platform=s["platform"], sube_kodu=s.get("sube_kodu") or None,
                     ad=f"{s['marka_isletme']} ({s.get('sube_kodu') or s['platform']})",
                     sayfa_url=sayfa_adresi(s["kaynak_url"]) if s.get("kaynak_url") else None, aktif=1))
 
             yeni = _katalog_satiri_to_db(s)
-            eski = bag.execute(select(urunler).where(urunler.c.urun_id == s["urun_id"])).mappings().first()
+            eski = db_urunler.get(s["urun_id"])
             if eski is None:
                 bag.execute(insert(urunler).values(urun_id=s["urun_id"], eklenme_zamani=zaman,
                                                    guncellenme_zamani=zaman, **yeni))
@@ -336,8 +340,8 @@ def katalogu_esitle(motor: Engine, katalog: list[dict]) -> list[str]:
                 bag.execute(update(urunler).where(urunler.c.urun_id == s["urun_id"])
                             .values(not_=yeni["not_"], katalog_dosyasi=yeni["katalog_dosyasi"]))
         katalogdaki = {s["urun_id"] for s in katalog}
-        for (uid,) in bag.execute(select(urunler.c.urun_id).where(urunler.c.aktif == 1)):
-            if uid not in katalogdaki:
+        for uid, r in db_urunler.items():
+            if r["aktif"] == 1 and uid not in katalogdaki:
                 mesajlar.append(f"{uid}: veritabanında var ama katalogda yok. Silmeyin; 'aktif=hayır' yapın.")
     return mesajlar
 
@@ -349,13 +353,17 @@ def baz_fiyatlari_yukle(motor: Engine, katalog: list[dict]) -> int:
     from .birimler import birim_fiyat, tl
     eklenen = 0
     with motor.begin() as bag:
+        # Geçerli bütün baz gözlemleri bir kerede okunur (ürün başına sorgu yerine)
+        bazlar = {}
+        for r in bag.execute(select(fiyat_gozlemleri).where(
+                (fiyat_gozlemleri.c.veri_kaynagi == "baz") & (fiyat_gozlemleri.c.gecersiz == 0))
+                .order_by(fiyat_gozlemleri.c.gozlem_id)).mappings():
+            bazlar.setdefault(r["urun_id"], r)
         for s in katalog:
             if not s.get("baz_fiyat_tl") or not s.get("baz_tarih"):
                 continue
             fiyat = tl(s["baz_fiyat_tl"])
-            mevcut = bag.execute(select(fiyat_gozlemleri).where(
-                (fiyat_gozlemleri.c.urun_id == s["urun_id"]) & (fiyat_gozlemleri.c.veri_kaynagi == "baz")
-                & (fiyat_gozlemleri.c.gecersiz == 0))).mappings().first()
+            mevcut = bazlar.get(s["urun_id"])
             ayni = (mevcut is not None and Decimal(str(mevcut["normal_fiyat"])) == fiyat
                     and mevcut["gozlem_tarihi"] == s["baz_tarih"] and mevcut["birim"] == s["birim_turu"]
                     and Decimal(str(mevcut["miktar"])) == Decimal(s["birim_miktar"]))
