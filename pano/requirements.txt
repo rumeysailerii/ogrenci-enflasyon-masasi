@@ -1,0 +1,9 @@
+# İnternetteki OKUR ekranı (Streamlit Community Cloud) için bağımlılıklar.
+# Streamlit Cloud, pano/app.py'nin yanındaki bu dosyayı kullanır; fiyat çekme araçları
+# (playwright vb.) burada YOK, çünkü internetteki kopya yalnızca sonuçları gösterir.
+streamlit==1.67.0
+pandas==3.1.1
+altair==6.3.0
+sqlalchemy==2.1.9
+psycopg[binary]==3.3.9
+pyyaml==6.0.4

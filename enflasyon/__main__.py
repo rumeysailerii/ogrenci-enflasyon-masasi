@@ -83,7 +83,25 @@ def main(argv: list[str] | None = None) -> int:
     vd = alt.add_parser("veritabani-durum", help="hangi veritabanına bağlanıldığını ve tablo satır sayılarını göster")
     vt_ = alt.add_parser("veritabani-tasi", help="yerel SQLite verisini Supabase'e (ENFLASYON_DB_ADRES) kopyala")
     vt_.add_argument("--uzerine", action="store_true", help="hedefte veri varsa SİLİP yeniden kopyala")
+    alt.add_parser("yonetici-sifresi", help="yönetici ekranının şifresini belirle/değiştir (.env'e özeti yazılır)")
     a = p.parse_args(argv)
+
+    if a.komut == "yonetici-sifresi":
+        from getpass import getpass
+        from .yetki import EN_KISA, ozet_uret, ozeti_kaydet
+        s1 = getpass(f"Yeni yönetici şifresi (en az {EN_KISA} karakter, ekranda görünmez): ")
+        s2 = getpass("Tekrar: ")
+        if s1 != s2:
+            print("Şifreler aynı değil; hiçbir şey değişmedi.")
+            return 1
+        try:
+            ozet = ozet_uret(s1)
+        except ValueError as e:
+            print(e)
+            return 1
+        print("Kaydedildi:", ozeti_kaydet(PROJE, ozet), "(yalnızca özet; şifrenin kendisi yazılmadı)")
+        print("Açık olan yönetici panosunu yeniden başlatın.")
+        return 0
 
     if a.komut == "veritabani-durum":
         from sqlalchemy import func, select

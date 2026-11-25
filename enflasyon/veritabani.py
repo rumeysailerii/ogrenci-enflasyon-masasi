@@ -7,6 +7,7 @@ satırını değiştirmekle olur.
 """
 from __future__ import annotations
 
+import os
 import warnings
 from datetime import date, datetime
 from decimal import Decimal
@@ -210,9 +211,12 @@ def env_dosyasi_oku(proje) -> dict[str, str]:
 
 
 def veritabani_adresi(proje, ayar: dict) -> str:
-    import os
     adres = (os.environ.get(ORTAM_DEGISKENI) or env_dosyasi_oku(proje).get(ORTAM_DEGISKENI)
              or ayar["veritabani"]["adres"])
+    return _adres_duzelt(proje, adres)
+
+
+def _adres_duzelt(proje, adres: str) -> str:
     if adres.startswith("sqlite:///") and not adres.startswith("sqlite:////"):
         # göreli SQLite yolu PROJE KLASÖRÜNE göre çözülür
         adres = "sqlite:///" + str(Path(proje) / adres.removeprefix("sqlite:///"))
@@ -254,6 +258,44 @@ def baglan(adres: str) -> Engine:
     if postgres:
         _satir_guvenligi_ac(motor)
     _MOTORLAR[adres] = motor
+    return motor
+
+
+OKUR_ORTAM_DEGISKENI = "ENFLASYON_OKUR_DB_ADRES"
+_OKUR_MOTORLARI: dict[str, Engine] = {}
+
+
+def salt_okunur_motor(proje, ayar: dict) -> Engine:
+    """Ekranın Sonuçlar (okur) sayfaları için YALNIZCA OKUYABİLEN bağlantı.
+
+    * Adres: ENFLASYON_OKUR_DB_ADRES (ortam değişkeni ya da .env) varsa o — panoyu
+      internete açarken buraya yalnızca SELECT yetkisi olan bir veritabanı kullanıcısı
+      yazılmalı —, yoksa projenin normal adresi.
+    * Her bağlantı salt okunur açılır: PostgreSQL'de oturum "READ ONLY" yapılır,
+      SQLite dosyası "mode=ro" ile açılır. Yazma denemesi veritabanı tarafından reddedilir.
+    * Tablo oluşturma / sütun ekleme gibi kurulum adımları YAPILMAZ.
+    """
+    from sqlalchemy import event
+    adres = (os.environ.get(OKUR_ORTAM_DEGISKENI) or env_dosyasi_oku(proje).get(OKUR_ORTAM_DEGISKENI)
+             or veritabani_adresi(proje, ayar))
+    adres = _adres_duzelt(proje, adres)
+    if adres in _OKUR_MOTORLARI:
+        return _OKUR_MOTORLARI[adres]
+    if adres.startswith("postgresql"):
+        motor = create_engine(adres, pool_pre_ping=True, connect_args={"prepare_threshold": None})
+
+        @event.listens_for(motor, "connect")
+        def _salt_okunur(dbapi_baglanti, _kayit):
+            imlec = dbapi_baglanti.cursor()
+            imlec.execute("SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY")
+            imlec.close()
+            dbapi_baglanti.commit()
+    elif adres.startswith("sqlite:///"):
+        dosya = adres.removeprefix("sqlite:///")
+        motor = create_engine(f"sqlite:///file:{dosya}?mode=ro&uri=true")
+    else:
+        raise ValueError(f"Desteklenmeyen veritabanı adresi: {adres_gizli(adres)}")
+    _OKUR_MOTORLARI[adres] = motor
     return motor
 
 

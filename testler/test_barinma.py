@@ -53,3 +53,17 @@ def test_aylik_kira_endeksi(tmp_path):
     g = {r["donem"]: r["endeks"] for r in s["satirlar"] if r["seviye"] == "grup" and r["kod"] == "Kira – Marmara Göztepe"}
     assert g["2026-W48"] == pytest.approx(100)
     assert g["2026-W49"] == pytest.approx(100 * math.exp(2 * math.log(1.05) / 5), abs=1e-3)
+
+
+def test_her_mahallenin_iki_kaynagi_var():
+    """Her aktif mahallenin bir emlakjet, bir de sahibinden satırı vardır (ayrı seriler).
+    Balmumcu ve Mimar Kemalettin ilan azlığından pasif; yerlerine Gayrettepe ve Kocamustafapaşa."""
+    katalog = {u["urun_id"]: u for u in urunleri_oku(PROJE, ayarlari_oku(PROJE))}
+    kira = [uid for uid, u in katalog.items() if uid.startswith("kira__") and aktif_mi(u)]
+    emlakjet = {uid for uid in kira if uid.endswith("_m2")}
+    sahibinden = {uid.removesuffix("__sahibinden") for uid in kira if uid.endswith("__sahibinden")}
+    assert len(emlakjet) == 19 and emlakjet == sahibinden
+    assert not aktif_mi(katalog["kira__ytu_yildiz__besiktas_balmumcu_m2"])
+    assert not aktif_mi(katalog["kira__iu_beyazit__fatih_mimar_kemalettin_m2"])
+    for uid in emlakjet:
+        assert katalog[uid]["grup"] == katalog[uid + "__sahibinden"]["grup"]
