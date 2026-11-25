@@ -18,7 +18,7 @@ endeksi** hesaplayan yazılım.
 2. [Kurulum](#2-kurulum)
 3. [Her hafta ne olur?](#3-her-hafta-ne-olur)
 4. [Otomatik zamanlama](#4-otomatik-zamanlama) · [Supabase](#4b-supabase-ortak-veritabanı)
-5. [Ekran (pano ve yönetim)](#5-ekran-pano-ve-yönetim)
+5. [Ekran: sonuçlar ve yönetici bölümü](#5-ekran-sonuçlar-herkese-açık-yönetici-bölümü-şifreli)
 6. [Ekibin yaptığı işler](#6-ekibin-yaptığı-işler)
 7. [Komutlar](#7-komutlar)
 8. [Yeni bir veri kaynağı eklemek](#8-yeni-bir-veri-kaynağı-eklemek)
@@ -49,8 +49,13 @@ enflasyon_masasi/
 │   ├── disa_aktar.py       Excel dışa aktarımı
 │   ├── haftalik.py         haftalık iş (çekim → endeks → rapor → Excel)
 │   ├── yonetim.py          yönetim ekranının arkasındaki işlemler
+│   ├── yetki.py            yönetici şifresi (yalnızca özeti saklanır)
 │   └── veritabani.py       tablolar (SQLite; PostgreSQL'e geçmeye hazır)
-├── pano/app.py             ekran (Streamlit)
+├── pano/
+│   ├── app.py              ekran: menü ve yönetici girişi (buradan çalıştırılır)
+│   ├── okur.py             Sonuçlar sayfaları (salt okunur, yayımlanan endeks)
+│   ├── yonetici.py         Yönetici sayfaları (yalnız şifreyle giriş yapılınca)
+│   └── ortak.py            ortak grafik/okuma kodu
 ├── zamanlama/              haftalık işi otomatik çalıştırma betikleri
 ├── testler/                otomatik testler (siteye gitmeden çalışır)
 ├── docs/                   yöntem notu, tasarım, TÜBİTAK izin talebi taslağı
@@ -226,25 +231,67 @@ kullanıcısıyla doğrudan bağlandığı için etkilenmez.
 
 ---
 
-## 5. Ekran (pano ve yönetim)
+## 5. Ekran: sonuçlar herkese açık, yönetici bölümü şifreli
+
+Tek ekran, tek adres:
 
 ```bash
-.venv/bin/streamlit run pano/app.py
+.venv/bin/streamlit run pano/app.py --server.port 8501 --client.toolbarMode viewer
 ```
 
-Tarayıcıda **http://localhost:8501** açılır. Ekran iki bölümden oluşur.
+Tarayıcıda **http://localhost:8501** açılır. Menüde iki bölüm vardır:
 
-**Sonuçlar**
+| Bölüm | Kim | Ne yapar |
+|---|---|---|
+| **Sonuçlar** | herkes | **Salt okunur.** Yalnızca yayımlanan (kaydedilmiş) son hesaplamayı gösterir. Veri girişi, ayar, yeniden hesaplama yoktur. |
+| **Yönetici** | ekip | **Şifre ister.** Giriş yapılınca menüye yönetici sayfaları eklenir; her yönetici sayfasının üstünde turuncu **"Yönetici paneli"** şeridi vardır. Giriş yapılmadan bu sayfalar menüde de adres çubuğunda da yoktur. Sol üstte **Çıkış yap**. |
+
+### Yönetici şifresi
+
+İlk kez (ve değiştirmek için) proje klasöründe çalıştırın. Şifre ekranda görünmez;
+`.env` dosyasına yalnızca **özeti** yazılır (şifrenin kendisi hiçbir yerde saklanmaz):
+
+```bash
+.venv/bin/python -m enflasyon yonetici-sifresi
+```
+
+Şifreyi ekipte güvenli bir yoldan paylaşın (mesajlaşma grubuna düz metin yazmayın).
+
+### Sonuçlar bölümü neden güvenli?
+
+- Veritabanına **salt okunur** bağlanır: PostgreSQL oturumu "READ ONLY" açılır, SQLite
+  dosyası salt okunur açılır. Kodda bir hata olsa bile yazma denemesini veritabanı reddeder.
+- Yalnızca **yayımlanan** hesaplamayı okur (test çekimleri ve liste fiyatı yan serisi hariç).
+  Gönüllü adları, kanıt fotoğrafları, kaydedilmemiş fiyatlar görünmez.
+- **İnternete açarken** (ör. Streamlit Community Cloud) o kopyada `ENFLASYON_YONETICI_KAPALI=1`
+  yapın: yönetici bölümü hiç görünmez. `ENFLASYON_OKUR_DB_ADRES` ile yalnızca SELECT yetkisi olan
+  ayrı bir veritabanı kullanıcısı verin. Şifre kilidi, ekranın yanlışlıkla açılmasına karşı basit
+  bir korumadır; yönetici bölümünü internete açmak için yeterli değildir.
+  Adım adım kurulum: [docs/YAYIN.md](docs/YAYIN.md) (salt okunur kullanıcı: `db/okur_kullanici.sql`).
+
+### Sonuçlar sayfaları (herkes)
 
 | Sayfa | İçerik |
 |---|---|
-| 📈 Genel bakış | Genel endeks, haftalık ve aylık değişim, kategori grafikleri. Varsayılan: **son kayıtlı (yayımlanan) hesaplama**. |
-| 📊 Gruplar ve ürünler | Seçilen grubun endeksi, mağaza ağırlıklı ortalama birim fiyatı (TL/kg …) ve ürün tablosu. |
-| 🔥 En çok artanlar | Son hafta / son 4 hafta / bazdan beri en çok artan ve düşen ürünler. |
-| 🧩 Eksik veri | Haftanın eksik fiyatları ve nedenleri; "yalnız manuel girilecekler" listesi; son çekimlerin durumu. |
-| 📤 Hesapla ve dışa aktar | Endeksi yeniden hesaplama, Excel indirme, önceki hesaplamalar. |
+| 📈 Genel bakış | Genel endeks, haftalık ve aylık değişim, kategori grafiği, bu haftanın kategori tablosu. |
+| 📊 Kategoriler ve gruplar | Seçilen kategorinin alt kategorileri ve grupları (grafik + tablo). |
+| 🗓️ Aylık değişim | Aylık ortalama endeks, aylık ve yıllık değişim. |
+| 📐 Yöntem | Endeksin sade dille anlatımı ve veri kaynakları. |
+| ⬇️ Veriyi indir | Yayımlanan hesaplamanın haftalık ve aylık CSV'si (hesaplama numarasıyla). |
 
-**Yönetim**
+### Yönetici sayfaları (şifreyle)
+
+**Yönetici · Sonuçlar**
+
+| Sayfa | İçerik |
+|---|---|
+| 🧮 Canlı endeks | Kaydedilmemiş fiyatlarla anlık hesap; yayımlananla karşılaştırma. |
+| 🏷️ Gruplar ve ürün fiyatları | Seçilen grubun endeksi, mağaza ağırlıklı ortalama birim fiyatı (TL/kg …) ve ürün tablosu. |
+| 🔥 En çok artanlar | Son hafta / son 4 hafta / bazdan beri en çok artan ve düşen ürünler. |
+| 🧩 Eksik veri | Haftanın eksik fiyatları ve nedenleri; "yalnız manuel girilecekler" listesi; son çekimler. |
+| 📤 Hesapla ve yayımla | Endeksi hesaplayıp kaydetme (= **yayımlama**: Sonuçlar bölümü bunu gösterir), Excel, önceki hesaplamalar. |
+
+**Yönetici · Veri**
 
 | Sayfa | İçerik |
 |---|---|
@@ -256,11 +303,6 @@ Tarayıcıda **http://localhost:8501** açılır. Ekran iki bölümden oluşur.
 
 Ekrandan yapılan her değişiklik kaydedilmeden önce kontrol edilir; katalog
 kontrolü hata verirse değişiklik geri alınır.
-
-**Ekiple paylaşmak:** Ekran şimdilik yalnızca çalıştığı bilgisayardan açılır.
-Aynı ağdaki biri `http://<bilgisayarın-yerel-IP'si>:8501` ile açabilir. İnternetten
-erişim (ör. Streamlit Community Cloud) ayrıca karar verilmesi gereken bir konudur;
-veritabanının nerede tutulacağına bağlıdır.
 
 ---
 
