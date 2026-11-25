@@ -249,3 +249,65 @@ def test_karanlik_modda_okur_sayfalari(tmp_path, monkeypatch, sayfa):
     at.session_state["koyu"] = True
     at.run()
     assert not at.exception, at.exception
+
+
+# ---------------------------------------------------------------------------
+# İnternetteki kopya: Secrets okunması ve bağlantı hatasının nedeni
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("mesaj, beklenen", [
+    ('connection failed: FATAL:  password authentication failed for user "enflasyon_okur"', "şifre"),
+    ("FATAL: Tenant or user not found", "Kullanıcı adı"),
+    ("failed to resolve host 'yanlis.example': [Errno -2] Name or service not known", "Sunucu adı"),
+    ("(sqlite3.OperationalError) unable to open database file", "adresi tanımlı değil"),
+    ("permission denied for table endeks_degerleri", "izni yok"),
+    ("connection timeout expired", "ulaşılamadı"),
+    ("bambaşka bir şey", "Bilinmeyen"),
+])
+def test_baglanti_hatasi_nedeni(mesaj, beklenen):
+    assert beklenen in vt.baglanti_hatasi_nedeni(RuntimeError(mesaj))
+
+
+def test_baglanti_hatasi_sifreyi_gostermez():
+    hata = RuntimeError("could not parse postgresql://u:GIZLI_SIFRE_123@h:5432/db")
+    assert "GIZLI_SIFRE_123" not in vt.baglanti_hatasi_nedeni(hata)
+    assert "GIZLI_SIFRE_123" not in vt.baglanti_hatasi_nedeni(RuntimeError("GIZLI_SIFRE_123"))
+
+
+def test_gercek_sqlite_hatasi_adres_yok_der(tmp_path):
+    from sqlalchemy import create_engine
+    m = create_engine(f"sqlite:///file:{tmp_path / 'yok.db'}?mode=ro&uri=true")
+    with pytest.raises(Exception) as bilgi:
+        with m.connect() as bag:
+            bag.execute(text("select 1"))
+    assert "tanımlı değil" in vt.baglanti_hatasi_nedeni(bilgi.value)
+
+
+def test_sirlar_baslik_altinda_da_bulunur(monkeypatch):
+    from pano import app
+    for k in app.AKTARILAN_SIRLAR:
+        monkeypatch.delenv(k, raising=False)
+    app.sirlari_ortama_aktar({"genel": {"ENFLASYON_OKUR_DB_ADRES": "postgresql://a:b@c/d"},
+                              "ENFLASYON_YONETICI_KAPALI": "1", "BASKA": "dokunma"})
+    import os
+    assert os.environ["ENFLASYON_OKUR_DB_ADRES"] == "postgresql://a:b@c/d"
+    assert os.environ["ENFLASYON_YONETICI_KAPALI"] == "1"
+    assert "BASKA" not in os.environ
+
+
+def test_sirlar_ortamdakini_ezmez(monkeypatch):
+    from pano import app
+    monkeypatch.setenv("ENFLASYON_OKUR_DB_ADRES", "sqlite:///mevcut.db")
+    app.sirlari_ortama_aktar({"ENFLASYON_OKUR_DB_ADRES": "postgresql://baska"})
+    import os
+    assert os.environ["ENFLASYON_OKUR_DB_ADRES"] == "sqlite:///mevcut.db"
+
+
+def test_okur_ekrani_hata_nedenini_gosterir(tmp_path, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setenv("ENFLASYON_OKUR_DB_ADRES", f"sqlite:///{tmp_path / 'olmayan.db'}")
+    monkeypatch.setenv("ENFLASYON_YONETICI_KAPALI", "1")
+    proje = str(Path(__file__).resolve().parent.parent)
+    at = AppTest.from_function(_alan_betigi, args=(proje, "sayfa_genel"), default_timeout=30).run()
+    hatalar = " ".join(e.value for e in at.error)
+    assert "Veriye şu an ulaşılamıyor" in hatalar
+    assert "Neden:" in hatalar and "tanımlı değil" in hatalar
