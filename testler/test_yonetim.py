@@ -194,3 +194,59 @@ def test_urun_ekle_ve_geri_alma(proje):
             "marka_isletme": "X", "urun": "Y", "anket_kategorisi": "yemek", "grup": "Olmayan Grup",
             "birim_turu": "adet", "birim_miktar": "1", "cekim_sikligi": "haftalik"})
     assert not any(u["urun_id"] == "x__y" for u in urunleri_oku(proje, ayarlari_oku(proje)))
+
+
+# ---------------------------------------------------------------------------
+# İnternetteki (Streamlit Cloud) yönetici kopyası: ENFLASYON_BULUT=1
+# ---------------------------------------------------------------------------
+def test_bulut_modunda_kanit_veritabanina_kaydedilir(proje, monkeypatch):
+    monkeypatch.setenv(y.BULUT_DEGISKENI, "1")
+    icerik = b"\xff\xd8\xff sahte jpeg"
+    belge = y.belge_kaydet(proje, "fis.JPG", icerik, "kampus_kantini__cay_ince_belli", BUGUN)
+    assert belge.startswith(y.DB_BELGE_ONEKI)
+    assert not (proje / "veri/belgeler").exists()          # diske hiçbir şey yazılmadı
+    ad, geri = y.belge_getir(proje, belge)
+    assert geri == icerik and ad == "kampus_kantini__cay_ince_belli.jpg"
+    r = y.manuel_gozlem_ekle(proje, "kampus_kantini__cay_ince_belli", BUGUN, "15,50", giren_kisi="test",
+                             belge=belge)
+    assert r["durum"] in ("gecerli", "kontrol_edilmeli")
+    assert y.son_manuel_girisler(proje)[0]["belge"] == belge
+
+
+def test_bilgisayarda_kanit_diske_yazilir(proje, monkeypatch):
+    monkeypatch.delenv(y.BULUT_DEGISKENI, raising=False)
+    assert not y.bulut_modu(proje)
+    assert y.belge_kaydet(proje, "fis.png", b"x", "a__b", BUGUN).startswith("veri/belgeler/")
+
+
+def test_buyuk_kanit_reddedilir(proje):
+    with pytest.raises(y.GirisHatasi, match="10 MB"):
+        y.belge_kaydet(proje, "fis.jpg", b"x" * (y.BELGE_EN_BUYUK + 1), "a__b", BUGUN)
+
+
+def test_belge_getir_bilinmeyen_belge(proje):
+    assert y.belge_getir(proje, "veri/belgeler/x.jpg") is None
+    assert y.belge_getir(proje, "db:belgeler/abc") is None
+    assert y.belge_getir(proje, "db:belgeler/999") is None
+
+
+def test_bulut_modunda_dosya_degistiren_islemler_durur(proje, monkeypatch):
+    once = {p: p.read_bytes() for p in (proje / "config").rglob("*") if p.is_file()}
+    monkeypatch.setenv(y.BULUT_DEGISKENI, "1")
+    islemler = [
+        lambda: y.magaza_tablosunu_kaydet(proje, y.magaza_tablosu(proje)),
+        lambda: y.kategori_agirliklarini_kaydet(proje, *y.kategori_agirliklari(proje)),
+        lambda: y.aktiflik_degistir(proje, "kampus_kantini__cay_ince_belli", False, "test"),
+        lambda: y.eslesmeleri_onayla(proje, [{"urun_id": "a", "bulunan_ad": "b"}]),
+    ]
+    for islem in islemler:
+        with pytest.raises(y.GirisHatasi, match="internetteki kopyada"):
+            islem()
+    sonra = {p: p.read_bytes() for p in (proje / "config").rglob("*") if p.is_file()}
+    assert once == sonra
+
+
+def test_kanit_tablosu_okur_kullanicisina_kapali():
+    # okur kullanıcısına yalnızca endeks_degerleri açılır (db/okur_kullanici.sql); belgeler orada yok
+    sql = (PROJE / "db/okur_kullanici.sql").read_text(encoding="utf-8").lower()
+    assert "belgeler" not in sql

@@ -34,6 +34,24 @@ from .katalog import (ANKET_KATEGORILERI, BIRIM_TURLERI, EVET_HAYIR, SIKLIKLAR, 
 
 TOLERANS = Decimal("0.001")
 BELGE_UZANTILARI = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".pdf"}
+BELGE_EN_BUYUK = 10 * 1024 * 1024          # 10 MB
+BULUT_DEGISKENI = "ENFLASYON_BULUT"
+DB_BELGE_ONEKI = "db:belgeler/"
+
+
+def bulut_modu(proje: Path | None = None) -> bool:
+    """İnternetteki (Streamlit Cloud) kopya mı? Orada disk kalıcı değildir: katalog ve
+    ağırlık dosyalarına yazılmaz, kanıt dosyaları veritabanına kaydedilir."""
+    import os
+    deger = os.environ.get(BULUT_DEGISKENI) or (vt.env_dosyasi_oku(proje).get(BULUT_DEGISKENI, "") if proje else "")
+    return deger.strip().lower() in ("1", "evet", "true", "yes")
+
+
+def _dosya_degisikligi_izni(proje: Path) -> None:
+    """İnternetteki kopyada katalog/ağırlık DOSYALARINI değiştiren işlemleri durdurur."""
+    if bulut_modu(proje):
+        raise GirisHatasi("Bu değişiklik internetteki kopyada yapılamaz: katalog ve ağırlık dosyaları "
+                          "orada kalıcı değildir. Bilgisayardaki panodan yapıp GitHub'a gönderin.")
 
 
 class GirisHatasi(ValueError):
@@ -73,6 +91,7 @@ def _dosya_yaz(yol: Path, alanlar: list[str], satirlar: list[dict]) -> None:
 
 def _guvenli_yaz(proje: Path, yazilacaklar: dict[Path, tuple[list[str], list[dict]]]) -> None:
     """Dosyaları yazar, katalog kontrolünü çalıştırır; HATA varsa eski hallerine döndürür."""
+    _dosya_degisikligi_izni(proje)
     yedek = Path(tempfile.mkdtemp(prefix="katalog_yedek_"))
     try:
         for yol in yazilacaklar:
@@ -110,10 +129,22 @@ def manuel_girilecek_urunler(proje: Path) -> list[dict]:
 
 
 def belge_kaydet(proje: Path, dosya_adi: str, icerik: bytes, urun_id: str, tarih: date) -> str:
-    """Kanıt dosyasını (fiyat fotoğrafı, PDF tarife) veri/belgeler/<tarih>/ altına kaydeder."""
+    """Kanıt dosyasını (fiyat fotoğrafı, PDF tarife) kaydeder ve gözleme yazılacak yeri döndürür.
+    Bilgisayarda: veri/belgeler/<tarih>/ altına. İnternetteki kopyada: veritabanındaki
+    'belgeler' tablosuna ("db:belgeler/<no>")."""
     uzanti = Path(dosya_adi).suffix.lower()
     if uzanti not in BELGE_UZANTILARI:
         raise GirisHatasi(f"Belge türü desteklenmiyor ({uzanti}). İzin verilenler: {', '.join(sorted(BELGE_UZANTILARI))}")
+    if len(icerik) > BELGE_EN_BUYUK:
+        raise GirisHatasi("Belge 10 MB'tan büyük; fotoğrafı küçültüp yeniden yükleyin.")
+    if bulut_modu(proje):
+        from datetime import datetime
+        with _motor(proje, ayarlari_oku(proje)).begin() as bag:
+            bid = bag.execute(insert(vt.belgeler).values(
+                urun_id=urun_id, gozlem_tarihi=tarih.isoformat(), dosya_adi=f"{urun_id}{uzanti}",
+                icerik=icerik, boyut=len(icerik), kayit_zamani=datetime.now().isoformat(timespec="seconds"),
+            ).returning(vt.belgeler.c.belge_id)).scalar_one()
+        return f"{DB_BELGE_ONEKI}{bid}"
     klasor = proje / "veri/belgeler" / tarih.isoformat()
     klasor.mkdir(parents=True, exist_ok=True)
     n = len(list(klasor.glob(f"{urun_id}__*"))) + 1
@@ -278,6 +309,7 @@ def magaza_tablosu(proje: Path) -> list[dict]:
 def magaza_tablosunu_kaydet(proje: Path, satirlar: list[dict]) -> None:
     """Mağaza payları tablosunu kaydeder. Paylar 0,25 ya da 25 (yüzde) olarak girilebilir.
     Her satırın toplamı %100 olmalı; grup adı gruplar.csv'de bulunmalı."""
+    _dosya_degisikligi_izni(proje)
     from .katalog import MAGAZALAR, VARSAYILAN_GRUP
     ayar = ayarlari_oku(proje)
     gecerli_gruplar = {g["grup"] for g in gruplar(proje)} | {VARSAYILAN_GRUP}
@@ -308,6 +340,7 @@ def magaza_tablosunu_kaydet(proje: Path, satirlar: list[dict]) -> None:
 def grup_agirliklarini_kaydet(proje: Path, grup: str, agirliklar: dict[str, object]) -> None:
     """{urun_id: ağırlık} — gruptaki AKTİF ürünlerin toplamı 1 olmalı (ya da hepsi eşit).
     Market gruplarında kullanılmaz: orada ağırlık mağaza tablosundan hesaplanır."""
+    _dosya_degisikligi_izni(proje)
     if grup in market_gruplari(proje):
         raise GirisHatasi(f"'{grup}' bir market grubu; ağırlıkları mağaza payları tablosundan düzenlenir.")
     ayar = ayarlari_oku(proje)
@@ -342,6 +375,7 @@ def kategori_agirliklari(proje: Path) -> tuple[dict, dict]:
 
 
 def kategori_agirliklarini_kaydet(proje: Path, anket: dict, alt: dict) -> None:
+    _dosya_degisikligi_izni(proje)
     from ruamel.yaml import YAML
     anket = {k: sayi(v, f"{k} ağırlığı") for k, v in anket.items()}
     if set(anket) != ANKET_KATEGORILERI:
@@ -399,6 +433,7 @@ def onay_bekleyenler(proje: Path) -> list[dict]:
 
 def eslesmeleri_onayla(proje: Path, secilenler: list[dict]) -> list[str]:
     """Seçilen eşleşmeleri kataloğa işler ve ilgili ham sayfaları yeniden eşleştirir."""
+    _dosya_degisikligi_izni(proje)
     from .cekim import yeniden_isle
     from .onay import kataloga_isle
     if not secilenler:
@@ -432,6 +467,7 @@ def urun_kimligi_oner(marka: str, urun: str) -> str:
 
 def urun_ekle(proje: Path, katalog_dosyasi: str, satir: dict) -> str:
     """Kataloğa yeni ürün ekler (çoğunlukla manuel ürünler: simit, çay, KYK ...)."""
+    _dosya_degisikligi_izni(proje)
     ayar = ayarlari_oku(proje)
     if katalog_dosyasi not in ayar["katalog_dosyalari"]:
         raise GirisHatasi(f"Bilinmeyen katalog dosyası: {katalog_dosyasi}")
@@ -465,6 +501,7 @@ def urun_ekle(proje: Path, katalog_dosyasi: str, satir: dict) -> str:
 
 
 def aktiflik_degistir(proje: Path, urun_id: str, aktif: bool, neden: str) -> None:
+    _dosya_degisikligi_izni(proje)
     if not (neden or "").strip():
         raise GirisHatasi("Neden zorunlu (ör. 'menüden kalktı', 'şube değişti').")
     ayar = ayarlari_oku(proje)
@@ -481,3 +518,17 @@ def aktiflik_degistir(proje: Path, urun_id: str, aktif: bool, neden: str) -> Non
                 _guvenli_yaz(proje, {yol: (alanlar, tum)})
                 return
     raise GirisHatasi(f"Katalogda böyle bir ürün yok: {urun_id}")
+
+
+def belge_getir(proje: Path, belge: str) -> tuple[str, bytes] | None:
+    """'db:belgeler/<no>' biçimindeki kanıtı (dosya adı, içerik) olarak döndürür."""
+    if not (belge or "").startswith(DB_BELGE_ONEKI):
+        return None
+    try:
+        bid = int(belge.removeprefix(DB_BELGE_ONEKI))
+    except ValueError:
+        return None
+    b = vt.belgeler
+    with _motor(proje, ayarlari_oku(proje)).connect() as bag:
+        s = bag.execute(select(b.c.dosya_adi, b.c.icerik).where(b.c.belge_id == bid)).first()
+    return (s.dosya_adi, bytes(s.icerik)) if s else None

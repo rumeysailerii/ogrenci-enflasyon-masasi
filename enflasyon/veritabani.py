@@ -14,7 +14,7 @@ from decimal import Decimal
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import (Column, ForeignKey, Integer, MetaData, Numeric, Table, Text,
+from sqlalchemy import (Column, ForeignKey, Integer, LargeBinary, MetaData, Numeric, Table, Text,
                         create_engine, insert, select, update)
 from sqlalchemy.engine import Engine
 
@@ -168,6 +168,21 @@ endeks_degerleri = Table(
     Column("durum", Text),            # baz | hesaplandi | yerine_konan | yeni (bkz. endeks.py)
 )
 
+
+# Kanıt dosyaları (fiyat fotoğrafı / PDF) — yalnızca İNTERNETTEKİ yönetici kopyası kullanır.
+# Bilgisayarda kanıtlar veri/belgeler/ klasörüne yazılır; Streamlit Cloud'un diski kalıcı
+# olmadığı için orada dosyanın kendisi bu tabloya kaydedilir. Gözlemin 'belge' alanına
+# "db:belgeler/<belge_id>" yazılır. Tablo RLS ile kapalıdır; okur kullanıcısı göremez.
+belgeler = Table(
+    "belgeler", meta,
+    Column("belge_id", Integer, primary_key=True),
+    Column("urun_id", Text),
+    Column("gozlem_tarihi", Text),
+    Column("dosya_adi", Text, nullable=False),
+    Column("icerik", LargeBinary, nullable=False),
+    Column("boyut", Integer, nullable=False),
+    Column("kayit_zamani", Text, nullable=False),
+)
 
 def _eksik_sutunlari_ekle(motor: Engine) -> None:
     """Kod güncellenip tabloya yeni sütun eklendiğinde ESKİ veritabanına da ekler
