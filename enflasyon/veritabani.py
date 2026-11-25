@@ -299,6 +299,35 @@ def salt_okunur_motor(proje, ayar: dict) -> Engine:
     return motor
 
 
+def baglanti_hatasi_nedeni(hata: BaseException) -> str:
+    """Bağlantı hatasını okura gösterilebilecek SABİT bir açıklamaya çevirir.
+
+    Hata metninin kendisi gösterilmez (adres/şifre parçası içerebilir); yalnızca
+    bilinen kalıplardan biri seçilir."""
+    metin = f"{type(hata).__name__} {hata}".lower()
+    kaliplar = [
+        (("password authentication failed", "sasl", "authentication failed"),
+         "Veritabanı şifre yanlış (okur kullanıcısının şifresi Secrets'takiyle aynı değil)."),
+        (("tenant or user not found",),
+         "Kullanıcı adı ya da proje kodu yanlış (kullanıcı adı 'enflasyon_okur.<proje kodu>' olmalı)."),
+        (("could not translate host name", "failed to resolve host", "nodename nor servname", "name or service not known",
+          "temporary failure in name resolution"),
+         "Sunucu adı bulunamadı (adresteki @'ten sonraki kısım yanlış)."),
+        (("permission denied",),
+         "Okur kullanıcısının tabloyu okuma izni yok."),
+        (("timeout", "timed out", "connection refused"),
+         "Veritabanı sunucusuna ulaşılamadı (adres ya da port yanlış olabilir)."),
+        (("unable to open database file", "no such table", "sqlite"),
+         "Veritabanı adresi tanımlı değil (ENFLASYON_OKUR_DB_ADRES Secrets'ta bulunamadı)."),
+        (("desteklenmeyen veritabanı adresi", "could not parse", "invalid", "argumenterror"),
+         "Veritabanı adresinin biçimi bozuk (tırnaklar ve şifredeki özel karakterlere bakın)."),
+    ]
+    for anahtarlar, aciklama in kaliplar:
+        if any(a in metin for a in anahtarlar):
+            return aciklama
+    return f"Bilinmeyen bağlantı hatası ({type(hata).__name__})."
+
+
 def _satir_guvenligi_ac(motor: Engine) -> None:
     """Supabase'de tabloları dışarıya kapatır: Row Level Security açılır ve hiçbir
     kural tanımlanmaz. Böylece Supabase'in herkese açık 'anon' anahtarıyla REST API

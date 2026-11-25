@@ -19,7 +19,7 @@ sys.path.insert(0, str(PROJE))
 
 from enflasyon.endeks import hafta_baslangici  # noqa: E402
 from enflasyon.katalog import ayarlari_oku  # noqa: E402
-from enflasyon.veritabani import salt_okunur_motor  # noqa: E402
+from enflasyon.veritabani import baglanti_hatasi_nedeni, salt_okunur_motor  # noqa: E402
 from pano.ortak import (ALANLAR, SEVIYE_ADLARI, ad, alan_grafigi, alan_ozeti, aylik_tablo,  # noqa: E402
                         bulten_cumlesi, cizgi, cizgi_rengi, kart_html, kartlar_html, liste_html, stil,
                         tr_sayi, yayimlanan_hesaplama)
@@ -60,8 +60,9 @@ def buyuk_degisim(x: float) -> str:
 def yukle_ya_da_dur() -> tuple[int, pd.DataFrame]:
     try:
         hid, df = veri()
-    except Exception:
-        st.error("Veriye şu an ulaşılamıyor. Biraz sonra yeniden deneyin.")
+    except Exception as hata:
+        neden = baglanti_hatasi_nedeni(hata)
+        st.error(f"Veriye şu an ulaşılamıyor. Biraz sonra yeniden deneyin.\n\nNeden: {neden}")
         st.stop()
     if hid is None or df.empty:
         st.info("Henüz yayımlanmış bir endeks yok.")

@@ -39,6 +39,34 @@ def yonetici_kapali() -> bool:
     return deger.strip().lower() in ("1", "evet", "true", "yes")
 
 
+AKTARILAN_SIRLAR = (YONETICI_KAPALI_DEGISKENI, "ENFLASYON_OKUR_DB_ADRES")
+
+
+def sirlari_ortama_aktar(sirlar=None) -> None:
+    """Streamlit Cloud 'Secrets' kutusundaki ayarları ortam değişkenine kopyalar.
+
+    Streamlit en üst düzeydeki sırları zaten ortama koyar; bu fonksiyon ayrıca bir
+    [başlık] altına yazılmış olanları da bulur. Ortamda zaten varsa dokunmaz."""
+    try:
+        if sirlar is None:
+            sirlar = st.secrets.to_dict()
+    except Exception:               # secrets dosyası yoksa (yerelde) sessizce geç
+        return
+    bulunan: dict[str, str] = {}
+
+    def gez(d):
+        for k, v in d.items():
+            if isinstance(v, dict):
+                gez(v)
+            elif k in AKTARILAN_SIRLAR and k not in bulunan:
+                bulunan[k] = str(v).strip()
+
+    gez(sirlar)
+    for k, v in bulunan.items():
+        if v and not os.environ.get(k):
+            os.environ[k] = v
+
+
 def giris_yapildi() -> bool:
     return bool(st.session_state.get("yonetici"))
 
@@ -84,6 +112,7 @@ def _yonetici_sayfasi(fonksiyon: str):
 
 
 def menu() -> None:
+    sirlari_ortama_aktar()
     sayfalar: dict[str, list] = {"Sonuçlar": [
         st.Page(okur.sayfa_genel, title="Genel bakış", icon="📈", url_path="genel", default=True),
         st.Page(okur.sayfa_kira, title="Kira", icon="🏠", url_path="kira"),
