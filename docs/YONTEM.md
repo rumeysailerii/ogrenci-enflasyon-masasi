@@ -172,6 +172,11 @@ güncellendiğinde endeks o haftada zincirlenir.
   Bu, Avrupa (HICP) uygulamasındaki "grup ortalamasıyla tahmin" yöntemidir.
   3 haftadan uzun eksik kalan ürün hesaptan çıkar; geri geldiğinde yeniden başlar.
   Her hafta kaç ürünün fiyatının tahmin edildiği raporlanır.
+- **Sıfır / hatalı fiyat:** 0 TL (ya da negatif) görünen fiyat eksik sayılır ve
+  yukarıdaki gibi tahmin edilir; uyarı olarak raporlanır. Başka mağazadaki aynı ya
+  da benzer ürünün fiyatı kopyalanmaz: mağazalar arası fiyat *düzeyi* farkı (ör.
+  BİM'de 179 TL, A101'de 210 TL) seriye karışırsa sahte bir %17 artış gibi görünür.
+  Tahmin ise ürünün kendi son fiyatına diğer ürünlerin *değişimini* uygular.
 - **Taşıma (isteğe bağlı, varsayılan kapalı):** Ayarlarda açılırsa eksik fiyat
   yerine son fiyat en fazla 3 hafta "taşınmış" olarak kullanılır ve sayısı
   raporlanır. Varsayılan olarak kapalıdır, çünkü taşınan fiyat "değişmedi"

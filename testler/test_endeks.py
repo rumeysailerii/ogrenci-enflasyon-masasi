@@ -175,3 +175,13 @@ def test_tasima_acikken_endeks_asagi_cekilir():
     hesapla(kok2, {"a": seri([10, 11]), "b": {"2026-W48": (10, False), "2026-W49": (10, True)}}, H[:2], H[0])
     assert g1["G"].deger["2026-W49"] == pytest.approx(110)                       # yalnız a: +%10
     assert g2["G"].deger["2026-W49"] == pytest.approx(100 * math.sqrt(1.1))      # b taşındı: +%4,88
+
+
+def test_sifir_fiyat_eksik_sayilir():
+    # a W49'da 0 TL görünüyor (site hatası): çökmez; a eksik sayılır, b'nin değişimiyle (+%10)
+    # tahmin edilir. W50'de a gerçek fiyatıyla (11) döner -> a'nın gerçek değişimi de %10.
+    kok, g = agac({"G": (1, {"a": 1, "b": 1})})
+    uyarilar = hesapla(kok, {"a": seri([10, 0.0, 11]), "b": seri([5, 5.5, 5.5])}, H[:3], H[0])
+    assert g["G"].deger["2026-W49"] == pytest.approx(110)
+    assert g["G"].deger["2026-W50"] == pytest.approx(110)
+    assert any("eksik sayıldı" in u for u in uyarilar)

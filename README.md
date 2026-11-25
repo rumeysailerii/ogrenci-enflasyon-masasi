@@ -22,7 +22,7 @@ endeksi** hesaplayan yazılım.
 6. [Ekibin yaptığı işler](#6-ekibin-yaptığı-işler)
 7. [Komutlar](#7-komutlar)
 8. [Yeni bir veri kaynağı eklemek](#8-yeni-bir-veri-kaynağı-eklemek)
-9. [Yöntem özeti](#9-yöntem-özeti)
+9. [Endeksi nasıl hesaplıyoruz?](#9-endeksi-nasıl-hesaplıyoruz-özet)
 10. [Veri kaynakları ve hukuki notlar](#10-veri-kaynakları-ve-hukuki-notlar)
 11. [Sık karşılaşılan durumlar](#11-sık-karşılaşılan-durumlar)
 12. [Açık işler](#12-açık-işler)
@@ -332,18 +332,53 @@ sayfalarını değil doğrudan ürün sayfalarını kullanın; bot korumasını 
 
 ---
 
-## 9. Yöntem özeti
+## 9. Endeksi nasıl hesaplıyoruz? (özet)
 
-Ayrıntı ve gerekçeler: **[docs/YONTEM.md](docs/YONTEM.md)**.
+Ayrıntı ve gerekçeler: **[docs/YONTEM.md](docs/YONTEM.md)**. Kod: `enflasyon/endeks.py`.
 
-- **Fiyat:** öğrencinin **ödediği** birim fiyat (herkese açık indirimler dahil;
-  kupon, üyelik kartı, minimum sepet gibi koşullu indirimler hariç).
-- **Grup içi:** zincirleme, ağırlıklı **Jevons** (geometrik ortalama).
-  Eksik fiyat, grubunun değişimiyle en fazla 3 hafta tahmin edilir.
-- **Üst düzeyler:** sabit ağırlıklı **Laspeyres**.
-- **Baz:** 2026-W48 = 100. Haftalık, aylık ve yıllık değişim yayımlanır.
-- **Yan seri:** liste (indirimsiz) fiyatlarla aynı endeks.
-- Her hesaplama numaralanarak saklanır; yayımlanan rakam geri bulunabilir.
+**Basamaklar (alttan üste):**
+
+```
+ürün fiyatları ─► grup (ör. Süt) ─► alt kategori (ör. market gıda) ─► anket kategorisi (ör. yemek) ─► GENEL
+                 Jevons            Laspeyres                       Laspeyres                       Laspeyres
+```
+
+1. **Hangi fiyat?** Öğrencinin **ödediği** fiyat (herkese açık indirimler dahil;
+   kupon, üyelik kartı, "sepette X TL indirim" gibi koşullu indirimler hariç).
+   Fiyat birim fiyata çevrilir: TL/kg, TL/L, TL/adet, TL/porsiyon, kira için TL/m².
+   Haftada birden çok gözlem varsa en sonuncusu kullanılır.
+2. **Dönem:** ISO hafta. **Baz: 2026-W48 = 100.** Aylık izlenen ürünlerin (kira,
+   abonelik …) fiyatı o ayın bütün haftalarına yazılır.
+3. **Grup endeksi — zincirleme, ağırlıklı Jevons (geometrik ortalama):**
+   her hafta, hem bu hafta hem geçen hafta fiyatı olan ürünlerin fiyat oranları
+   alınır, ağırlıklı geometrik ortalamaları "haftalık bağ" olur; endeks geçen
+   haftanın değeri × bağ'dır.
+   *Örnek:* iki ürün, eşit ağırlık; biri %10 artmış, biri sabit →
+   bağ = √(1,10 × 1,00) = 1,0488 → endeks 100 → 104,88.
+4. **Grup içi ağırlıklar:** restoran/kafe ürünlerinde katalogdaki `agirlik`;
+   market gruplarında *mağaza payı ÷ o mağazadaki ürün sayısı*
+   (`config/magaza_agirliklari.csv`). Her mağaza kendi ürününü izler; BİM'in
+   kendi markası ile A101'deki Pınar birbiriyle değil, kendi geçmişiyle karşılaştırılır.
+5. **Üst düzeyler — sabit ağırlıklı Laspeyres:** grup endekslerinin ağırlıklı
+   aritmetik ortalaması (grup ağırlıkları `config/gruplar.csv`, kategori
+   ağırlıkları `config/ayarlar.yaml`).
+6. **Eksik fiyat:** o hafta fiyatı gelmeyen ürünün fiyatı, grubunun o haftaki
+   değişimiyle **en fazla 3 hafta tahmin edilir**; ürün dönünce gerçek fiyatı
+   tahminle karşılaştırılır (aradaki değişim kaybolmaz). **0 TL ya da hatalı fiyat da
+   eksik sayılır** ve aynı yolla tahmin edilir; başka mağazanın fiyatı kopyalanmaz,
+   çünkü mağazalar arası fiyat farkı sahte artış/düşüş gibi görünür. Bütün grup eksikse grup,
+   kardeş gruplarının ortalama değişimiyle yürütülür (`yerine_konan`). Sonradan
+   katılan grup, katıldığı hafta üst düğümün değeriyle başlar (`yeni`), yani
+   endekste yapay sıçrama olmaz.
+7. **Ürün değişikliği:** gramaj/boy değişirse fiyat değişimi sayılmaz;
+   ürün yeni kimlikle izlenir (küçülen paket = birim fiyat artışı olarak yakalanır).
+8. **Çıktılar:** haftalık endeks ve değişim; aylık ortalama endeks ile aylık ve
+   yıllık değişim; grup ortalama birim fiyatları. **Yan seri:** liste
+   (indirimsiz) fiyatlarla aynı endeks.
+9. **Kayıt:** her hesaplama numaralanarak saklanır (`endeks_degerleri`);
+   yayımlanan rakam sonradan geri bulunabilir. Geç gelen veriyle (ör. kira)
+   sonraki hesaplamada önceki haftalar düzeltilebilir; yayımlanan rakam için
+   hesaplama numarası belirtilmelidir.
 
 ---
 
