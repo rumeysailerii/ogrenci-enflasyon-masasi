@@ -134,6 +134,16 @@ def hesapla(kok: Dugum, seriler: dict[str, dict[str, tuple[float, bool]]],
     Döndürür: uyarı mesajları listesi.
     """
     uyarilar = []
+    # Sıfır ya da negatif fiyat (site hatası, yanlış giriş) EKSİK sayılır: o hafta ürünün
+    # fiyatı, kendi son fiyatı × grubunun değişimi olarak tahmin edilir (madde 5).
+    # Başka mağazanın fiyatı KOPYALANMAZ; mağazalar arası fiyat farkı sahte sıçrama yaratır.
+    temiz = {}
+    for u, seri in seriler.items():
+        bozuk = sorted(h for h, (p, _) in seri.items() if p is None or p <= 0)
+        for h in bozuk:
+            uyarilar.append(f"{h}: {u} fiyatı {seri[h][0]} — eksik sayıldı, grubunun değişimiyle tahmin edildi")
+        temiz[u] = {h: v for h, v in seri.items() if h not in bozuk} if bozuk else seri
+    seriler = temiz
     dugumler = list(kok.tum())
     gruplar = [d for d in dugumler if d.seviye == "grup"]
     ustler_alttan = [d for d in reversed(dugumler) if d.seviye != "grup"]  # çocuklar önce
