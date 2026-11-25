@@ -331,6 +331,10 @@ def katalogu_esitle(motor: Engine, katalog: list[dict]) -> list[str]:
                                         "Bu bir ÜRÜN DEĞİŞİKLİĞİDİR; endeks bu noktada zincirlenmeli (Adım 4).")
                 bag.execute(update(urunler).where(urunler.c.urun_id == s["urun_id"])
                             .values(guncellenme_zamani=zaman, **yeni))
+            elif any((eski[a] or None) != (yeni[a] or None) for a in ("not_", "katalog_dosyasi")):
+                # Yalnız not / dosya adı değişti: ürün tanımı değişikliği sayılmaz, sessizce güncellenir
+                bag.execute(update(urunler).where(urunler.c.urun_id == s["urun_id"])
+                            .values(not_=yeni["not_"], katalog_dosyasi=yeni["katalog_dosyasi"]))
         katalogdaki = {s["urun_id"] for s in katalog}
         for (uid,) in bag.execute(select(urunler.c.urun_id).where(urunler.c.aktif == 1)):
             if uid not in katalogdaki:

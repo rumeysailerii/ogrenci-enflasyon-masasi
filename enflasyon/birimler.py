@@ -20,6 +20,7 @@ BIRIM_DONUSUM: dict[str, tuple[Decimal, str]] = {
     "porsiyon": (Decimal(1), "TL/porsiyon"),
     "kwh": (Decimal(1), "TL/kWh"),
     "m3": (Decimal(1), "TL/m3"),
+    "m2": (Decimal(1), "TL/m²"),   # kira: aylık kiralık ilan m² fiyatı
 }
 
 

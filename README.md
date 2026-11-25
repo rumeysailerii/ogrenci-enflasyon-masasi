@@ -358,7 +358,7 @@ Ayrıntı ve gerekçeler: **[docs/YONTEM.md](docs/YONTEM.md)**.
 | A101, CarrefourSA | **Manuel.** Siteler botu engelliyor; engel aşılmaz. Fiyatlar sitelerinde insan gözüyle görülebilir. |
 | BİM | **Manuel** (online satış yok). |
 | marketfiyati.org.tr (TÜBİTAK) | **Kullanılmıyor — yazılı izin bekleniyor.** Kullanım koşulları izinsiz kullanımı yasaklıyor. Taslak: [docs/marketfiyati_izin_talebi.md](docs/marketfiyati_izin_talebi.md). İzin gelince `config/ayarlar.yaml → marketfiyati.yazili_izin: true`. |
-| Kira ilanları | **Karar bekleniyor** (ilan siteleri genelde otomatik çekimi yasaklıyor). |
+| Kira (İstanbul, mahalle bazında) | **Manuel, aylık.** 6 kampüs çevresi (Marmara Göztepe, YTÜ Davutpaşa, YTÜ Yıldız, Boğaziçi, İTÜ Ayazağa, İstanbul Ü. Beyazıt) için seçilmiş mahallelerin kiralık ilan m² fiyatı (TL/m²). İlan sitelerinden otomatik çekim yapılmaz; değeri bir kişi girer, kanıt ekler. Gözlem tarihi = verinin ait olduğu ay. Ölçü *istenen ilan fiyatıdır*, gerçekleşen kira değildir. Ankara/İzmir için mahalle seçimi bekleniyor. |
 
 Program kendini tanıtan bir kullanıcı adıyla (User-Agent) istek atar, siteleri
 yormaz ve kişisel veri toplamaz.
@@ -382,7 +382,7 @@ yormaz ve kişisel veri toplamaz.
 
 - [ ] Anket sonuçlarıyla **kategori ağırlıkları** ve market payları (şu anki değerler geçici).
 - [ ] TÜBİTAK BİLGEM'e **izin talebi** gönderilmesi.
-- [ ] **Kira** için veri kaynağı kararı.
+- [ ] **Kira**: kampüs/mahalle ağırlıklarının anketten girilmesi (şimdilik eşit), mahalle fiyatlarının okunacağı kaynağın kullanım koşullarının kontrolü ve ilk aylık değerler.
 - [ ] Ulaşım, barınma, dijital abonelik **manuel ürünlerinin** netleştirilip aktif yapılması.
 - [ ] **Sağlık** kategorisi için ürünler (şimdilik yalnız kişisel bakım/temizlik, geçici).
 - [ ] Yapay zekâ listesindeki ürün önerilerinin botla doğrulanması: Indomie Tavuk 70 g, Elidor 400 ml, Omo Express Fresh 1480 ml.
