@@ -121,6 +121,15 @@ ALANLAR = {
 }
 
 
+# Karanlık modda uyarı kutuları: (tür, zemin, yazı). Yazı/zemin karşıtlığı 7:1'in üstünde.
+KOYU_UYARI = [
+    ("Info", "#1b2a40", "#b5d2f7"),
+    ("Success", "#16302a", "#9fdcc4"),
+    ("Warning", "#352a12", "#f2d58f"),
+    ("Error", "#3a1d1d", "#f5b3ad"),
+]
+
+
 def koyu_mu() -> bool:
     """Karanlık mod açık mı? Kenar çubuğundaki "Karanlık mod" anahtarı (session_state["koyu"]).
     Not: st.context.theme tarayıcının/sistemin ayarını bildirir; ona bakılmaz, çünkü uygulamanın
@@ -140,6 +149,12 @@ def koyu_css() -> str:
     """Karanlık mod: Streamlit'in açık temasını sayfa düzeyinde koyu tonlara çevirir.
     (Streamlit temayı çalışırken değiştirmeye izin vermediği için CSS ile yapılır.)"""
     k = KOYU
+    # Bilgi / başarı / uyarı / hata kutuları: açık temanın açık zeminleri koyu sayfada yazıyı
+    # okunmaz yapıyordu; her tür kendi renginin koyu zeminli tonunu alır.
+    uyari_kutulari = "\n".join(
+        f'.stApp .stAlertContainer:has([data-testid="stAlertContent{tur}"]) {{background:{zemin} !important}}\n'
+        f'.stApp .stAlertContainer:has([data-testid="stAlertContent{tur}"]) * {{color:{yazi} !important}}'
+        for tur, zemin, yazi in KOYU_UYARI)
     return f"""<style>
 .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"], [data-testid="stHeader"],
 [data-testid="stBottomBlockContainer"] {{background:{k['zemin']} !important; color:{k['yazi']}}}
@@ -172,6 +187,7 @@ def koyu_css() -> str:
 .stApp code, .stApp pre {{background:{k['zemin2']} !important; color:{k['yazi']} !important}}
 .stApp [data-testid="stExpander"] details {{border-color:{k['kenar']} !important}}
 .stApp [data-testid="stSegmentedControl"] button {{background:{k['zemin2']} !important; color:{k['yazi2']} !important}}
+{uyari_kutulari}
 </style>"""
 
 
