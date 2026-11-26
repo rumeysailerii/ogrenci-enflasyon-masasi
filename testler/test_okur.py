@@ -321,3 +321,12 @@ def test_giris_kilidi_bes_yanlis_denemeden_sonra(monkeypatch):
     assert app.giris_kilitli_mi(simdi=1001.0)
     assert not app.giris_kilitli_mi(simdi=1000.0 + app.GIRIS_KILIT_SURESI + 1)
     app._yanlis_denemeler().clear()
+
+
+def test_karanlik_modda_uyari_kutulari_koyu():
+    from pano.ortak import KOYU_UYARI, koyu_css
+    css = koyu_css()
+    assert "{{" not in css and "}}" not in css            # f-string kaçışı bozulmamış
+    for tur, zemin, yazi in KOYU_UYARI:
+        assert f'stAlertContent{tur}"]) {{background:{zemin} !important}}' in css
+        assert f'stAlertContent{tur}"]) * {{color:{yazi} !important}}' in css
