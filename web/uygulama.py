@@ -381,28 +381,68 @@ def _hafta_secenekleri(adet: int = 16) -> list[tuple[str, str]]:
             for i, k in enumerate(hafta_kodu(bugun - timedelta(weeks=n)) for n in range(adet))]
 
 
+MATRIS_HAFTA = 8  # eksik veri sayfasındaki hafta × kategori tablosunun genişliği
+
+
 @app.get("/yonetici/eksik", response_class=HTMLResponse)
-def eksik(request: Request, hafta: str = "", il: str = TUM_ILLER, manuel: str = "", csv: str = ""):
+def eksik(request: Request, hafta: str = "", il: str = TUM_ILLER, manuel: str = "", csv: str = "",
+          kategori: str = "", grup: str = ""):
     _yonetici(request)
-    from enflasyon.endeks import hafta_kodu
-    from enflasyon.raporlar import eksik_veri_raporu, ozet
+    from datetime import timedelta
+
+    from pano.ortak import ad
+    from enflasyon.endeks import hafta_baslangici, hafta_kodu
+    from enflasyon.raporlar import eksik_veri_haftalari, ozet
     hafta = (hafta or hafta_kodu(date.today())).strip()
+    ortak = dict(hafta=hafta, haftalar=_hafta_secenekleri(), il=il, il_secenekleri=_il_secenekleri(), manuel=manuel,
+                 kategori=kategori, grup=grup)
     try:
-        rapor = eksik_veri_raporu(PROJE, hafta, False, il=None if il == TUM_ILLER else il)
+        bas = hafta_baslangici(hafta)
+        matris_haftalari = [hafta_kodu(bas - timedelta(weeks=n)) for n in range(MATRIS_HAFTA)]  # en yeni solda
+        urunler, raporlar = eksik_veri_haftalari(PROJE, matris_haftalari, False, il=None if il == TUM_ILLER else il)
     except ValueError:
-        return _sayfa(request, "yonetici/eksik.html", hata="Hafta anlaşılamadı.", hafta=hafta, haftalar=_hafta_secenekleri(),
-                      il=il, il_secenekleri=_il_secenekleri(), rapor=[], ozet={}, manuel=manuel)
-    if manuel:
-        rapor = [r for r in rapor if r["veri_girisi"] == "manuel"]
+        return _sayfa(request, "yonetici/eksik.html", hata="Hafta anlaşılamadı.", rapor=[], ozet={}, matris=None,
+                      kategori_secenekleri=[], grup_secenekleri=[], **ortak)
+
+    def suz(satirlar: list[dict], grup_da: bool = True) -> list[dict]:
+        return [r for r in satirlar if (not manuel or r["veri_girisi"] == "manuel")
+                and (not kategori or r["anket_kategorisi"] == kategori)
+                and (not grup_da or not grup or r["grup"] == grup)]
+
+    rapor = suz(raporlar[hafta])
     if csv:
         import pandas as pd
         return Response(pd.DataFrame(rapor).to_csv(index=False).encode("utf-8-sig"), media_type="text/csv",
                         headers={"Content-Disposition": f'attachment; filename="eksik_veri_{hafta}.csv"'})
+
+    # Hafta × kategori tablosu: her hücre "eksik / toplam"; tıklanınca o hafta ve kategori açılır.
+    temel = [u for u in urunler if not manuel or u["veri_girisi"] == "manuel"]
+    kategoriler = sorted({u["anket_kategorisi"] for u in temel}, key=ad)
+    satirlar = []
+    for k in [*kategoriler, ""]:
+        hucreler = []
+        for h in matris_haftalari:
+            eks = [r for r in raporlar[h] if (not manuel or r["veri_girisi"] == "manuel")
+                   and (not k or r["anket_kategorisi"] == k)]
+            # o hafta izlenen ürünler (kataloğa sonradan eklenenler önceki haftalarda sayılmaz)
+            t = sum(1 for u in temel if (not k or u["anket_kategorisi"] == k) and u["baslangic_haftasi"] <= h)
+            hucreler.append({"hafta": h, "eksik": len(eks), "toplam": t,
+                             "oran": len(eks) / t if t else 0})
+        satirlar.append({"kod": k, "ad": ad(k) if k else "Tümü", "hucreler": hucreler})
+    matris = {"haftalar": [(h, okur.hafta_tarihi(h)) for h in matris_haftalari], "satirlar": satirlar}
+
+    gruplar = sorted({u["grup"] for u in temel if not kategori or u["anket_kategorisi"] == kategori})
     for r in rapor:
         r["il_adi"] = _il_adi(r["il"])
         r["donem_adi"] = okur.ay_adi(r["donem"]) if "-W" not in r["donem"] else okur.hafta_tarihi(r["donem"])
-    return _sayfa(request, "yonetici/eksik.html", hafta=hafta, il=il, il_secenekleri=_il_secenekleri(), rapor=rapor,
-                  ozet=ozet(rapor), manuel=manuel, haftalar=_hafta_secenekleri())
+        r["kategori_adi"] = ad(r["anket_kategorisi"])
+    bolumler: dict[str, list[dict]] = {}
+    for r in sorted(rapor, key=lambda r: (ad(r["anket_kategorisi"]), r["grup"], r["isletme_magaza"], r["urun"])):
+        bolumler.setdefault(r["kategori_adi"], []).append(r)
+    return _sayfa(request, "yonetici/eksik.html", rapor=rapor, bolumler=bolumler, ozet=ozet(rapor), matris=matris,
+                  hafta_adi=okur.hafta_tarihi(hafta),
+                  kategori_secenekleri=[("", "Tüm kategoriler"), *((k, ad(k)) for k in kategoriler)],
+                  grup_secenekleri=[("", "Tüm gruplar"), *((g, g) for g in gruplar)], **ortak)
 
 
 # --- Hesapla ve yayımla -------------------------------------------------------

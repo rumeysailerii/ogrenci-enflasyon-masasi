@@ -1,22 +1,58 @@
 {% extends "yonetici/_taban.html" %}
 {% from "_parcalar.html" import mesajlar %}
+{% macro baglanti(h=hafta, k=kategori, g=grup) %}?hafta={{ h }}&il={{ il }}&manuel={{ manuel }}&kategori={{ k }}&grup={{ g|urlencode }}{% endmacro %}
 {% block yonetici %}
+<style>
+.matris td,.matris th{text-align:center;white-space:nowrap}
+.matris td:first-child,.matris th:first-child{text-align:left}
+.matris a{display:block;padding:3px 6px;border-radius:6px;text-decoration:none;font-variant-numeric:tabular-nums;color:inherit}
+.matris .tamam{background:var(--basari);color:var(--basari-y)}
+.matris .az{background:var(--uyari);color:var(--uyari-y)}
+.matris .cok{background:var(--hata);color:var(--hata-y)}
+.matris .bos{color:var(--yazi2)}
+.matris .secili-hucre a{outline:2px solid var(--ana);outline-offset:-2px;font-weight:600}
+.matris tr.toplam td{font-weight:600;background:var(--zemin2)}
+.matris tr.secili-satir td:first-child{font-weight:600}
+h2.bolum{font-size:1.05rem;margin:1.6rem 0 .4rem}
+</style>
 <h1>🧩 Eksik veri</h1>
 {{ mesajlar(hata=hata) }}
 <form method="get" class="satir">
   <div><label for="hafta">Hafta</label><select id="hafta" name="hafta">{% for k, ad in haftalar %}<option value="{{ k }}" {{ 'selected' if k == hafta else '' }}>{{ ad }}</option>{% endfor %}</select></div>
   <div><label for="il">İl</label><select id="il" name="il">{% for k, ad in il_secenekleri %}<option value="{{ k }}" {{ 'selected' if k == il else '' }}>{{ ad }}</option>{% endfor %}</select></div>
+  <div><label for="kategori">Kategori</label><select id="kategori" name="kategori">{% for k, ad in kategori_secenekleri %}<option value="{{ k }}" {{ 'selected' if k == kategori else '' }}>{{ ad }}</option>{% endfor %}</select></div>
+  <div><label for="grup">Grup</label><select id="grup" name="grup">{% for k, ad in grup_secenekleri %}<option value="{{ k }}" {{ 'selected' if k == grup else '' }}>{{ ad }}</option>{% endfor %}</select></div>
   <label style="color:inherit"><input type="checkbox" name="manuel" value="1" {{ 'checked' if manuel else '' }}> Yalnız elle girilecekler</label>
   <button type="submit">Göster</button>
 </form>
+
+{% if matris %}
+<h2 class="bolum">Haftalara ve kategorilere göre</h2>
+<p class="not">Her hücre: geçerli fiyatı olmayan ürün / toplam ürün. Yeşil tamam, sarı birkaç eksik, kırmızı dörtte birden fazlası eksik. Hücreye tıklayınca o hafta ve kategorinin listesi açılır.</p>
+<div class="tablo-kap"><table class="matris">
+  <tr><th>Kategori</th>{% for h, ad in matris.haftalar %}<th>{{ ad }}</th>{% endfor %}</tr>
+  {% for s in matris.satirlar %}
+  <tr class="{{ 'toplam' if not s.kod else '' }} {{ 'secili-satir' if s.kod == kategori else '' }}"><td>{{ s.ad }}</td>
+    {% for c in s.hucreler %}
+    {% set sinif = 'bos' if not c.toplam else ('tamam' if c.eksik == 0 else ('cok' if c.oran > 0.25 else 'az')) %}
+    <td class="{{ 'secili-hucre' if c.hafta == hafta and s.kod == kategori else '' }}"><a class="{{ sinif }}" href="{{ baglanti(h=c.hafta, k=s.kod, g='') }}" title="{{ s.ad }} · {{ c.eksik }} eksik, {{ c.toplam - c.eksik }} tamam">{% if c.toplam %}{{ c.eksik }} / {{ c.toplam }}{% else %}—{% endif %}</a></td>
+    {% endfor %}</tr>
+  {% endfor %}
+</table></div>
+{% endif %}
+
 {% if rapor %}
+  <h2 class="bolum">{{ hafta_adi }}{% if kategori %} · {{ kategori_secenekleri|selectattr(0, 'equalto', kategori)|map(attribute=1)|first }}{% endif %}{% if grup %} · {{ grup }}{% endif %}</h2>
   <p><b>{{ rapor|length }}</b> ürünün bu dönem geçerli fiyatı yok.
-    <a class="dugme" href="?hafta={{ hafta }}&il={{ il }}&manuel={{ manuel }}&csv=1">Tabloyu indir</a></p>
+    <a class="dugme" href="{{ baglanti() }}&csv=1">Tabloyu indir</a></p>
   <table style="max-width:560px">{% for neden, n in ozet.items() %}<tr><td>{{ neden }}</td><td class="s">{{ n }}</td></tr>{% endfor %}</table>
-  <div class="tablo-kap" style="margin-top:1rem"><table>
+  {% for kat_adi, satirlar in bolumler.items() %}
+  <h2 class="bolum">{{ kat_adi }} <span class="rozet">{{ satirlar|length }} eksik</span></h2>
+  <div class="tablo-kap"><table>
     <tr><th>il</th><th>dönem</th><th>grup</th><th>işletme</th><th>ürün</th><th>giriş</th><th>neden</th><th>son geçerli fiyat</th><th>kaç haftadır</th></tr>
-    {% for r in rapor %}<tr><td>{{ r.il_adi }}</td><td>{{ r.donem_adi }}</td><td>{{ r.grup }}</td><td>{{ r.isletme_magaza }}</td><td>{{ r.urun }}</td>
+    {% for r in satirlar %}<tr><td>{{ r.il_adi }}</td><td>{{ r.donem_adi }}</td><td><a href="{{ baglanti(k=r.anket_kategorisi, g=r.grup) }}">{{ r.grup }}</a></td><td>{{ r.isletme_magaza }}</td><td>{{ r.urun }}</td>
       <td>{{ 'elle' if r.veri_girisi == 'manuel' else 'otomatik' }}</td><td>{{ r.neden }}</td><td>{{ r.son_gecerli_fiyat_tarihi }}</td><td class="s">{{ r.kac_haftadir_eksik }}</td></tr>{% endfor %}
   </table></div>
-{% elif not hata %}<div class="mesaj basari">Bu hafta eksik veri yok.</div>{% endif %}
+  {% endfor %}
+{% elif not hata %}<div class="mesaj basari">Seçilen hafta{% if kategori or grup %} ve filtrede{% endif %} eksik veri yok.</div>{% endif %}
 {% endblock %}

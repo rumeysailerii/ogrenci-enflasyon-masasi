@@ -221,6 +221,21 @@ def test_eksik_veri_ve_yayimla(site):
     _ankara_urunleri(c)
     t = c.get("/yonetici/eksik?il=ankara&manuel=1").text
     assert "Pınar Süt 1 L" in t and "Bu hafta · " in t
+    assert "Haftalara ve kategorilere göre" in t  # hafta × kategori tablosu
+    t = c.get("/yonetici/eksik?il=ankara&kategori=yemek&grup=Süt").text
+    assert "Pınar Süt 1 L" in t and "Çay (ince belli)" not in t
+    t = c.get("/yonetici/eksik?il=ankara&kategori=yemek&grup=Çay ve soğuk içecek").text
+    assert "Çay (ince belli)" in t and "Pınar Süt 1 L" not in t
+    t = c.get("/yonetici/eksik?il=ankara&kategori=ulasim").text
+    assert "Pınar Süt 1 L" not in t and "eksik veri yok" in t
+    # Bugün eklenen ürün, eklenmeden önceki haftalarda eksik (ve toplam) sayılmaz
+    from datetime import timedelta
+
+    from enflasyon.endeks import hafta_kodu
+    gecen = hafta_kodu(date.today() - timedelta(weeks=1))
+    t = c.get(f"/yonetici/eksik?il=ankara&hafta={gecen}").text
+    assert "Pınar Süt 1 L" not in t and "eksik veri yok" in t
+    assert "/ 2" not in t and "—</a>" in t  # o haftalarda izlenen ürün yok: hücreler "—"
     t = c.get("/yonetici/yayimla").text
     assert "Endeksi hesapla ve yayımla" in t
     r = c.post("/yonetici/yayimla")
