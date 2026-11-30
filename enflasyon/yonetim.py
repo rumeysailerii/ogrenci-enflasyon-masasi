@@ -598,7 +598,21 @@ URUN_BASLIKLARI = {
     "baz tarih": "baz_tarih", "baz_tarih": "baz_tarih", "not": "not", "aciklama": "not", "açıklama": "not",
     "baglanti": "kaynak_url", "bağlantı": "kaynak_url", "kaynak_url": "kaynak_url", "urun_id": "urun_id",
     "aktif": "aktif",
+    "menü adı": "menu_adi", "menu adi": "menu_adi", "menu_adi": "menu_adi", "menüdeki ad": "menu_adi",
+    "boy": "boy", "sıcaklık": "sicaklik", "sicaklik": "sicaklik",
 }
+
+
+def _otomatik_kaynak(url: str) -> dict:
+    """Bağlantı bir yemek sitesinin ŞUBE sayfasıysa ürün otomatik çekilir:
+    yemeksepeti.com/restaurant/<kod>/... ya da tgoyemek.com/restoranlar/<no>."""
+    m = re.search(r"yemeksepeti\.com/restaurant/([a-z0-9]+)(?:/|$)", url or "")
+    if m:
+        return {"platform": "yemeksepeti", "sube_kodu": m.group(1), "veri_girisi": "otomatik"}
+    m = re.search(r"tgoyemek\.com/restoranlar/(\d+)", url or "")
+    if m:
+        return {"platform": "trendyol_go", "sube_kodu": m.group(1), "veri_girisi": "otomatik"}
+    return {}
 SABLON_SUTUNLARI = ["il", "işletme / market", "ürün", "grup", "birim", "miktar", "sıklık", "mağaza",
                     "baz fiyat", "not"]
 _SIKLIK_ADLARI = {"haftalık": "haftalik", "haftalik": "haftalik", "aylık": "aylik", "aylik": "aylik"}
@@ -646,6 +660,11 @@ def _urun_satiri_hazirla(ayar: dict, satir: dict, gruplar_: dict[str, dict], mar
     satir["cekim_sikligi"] = _SIKLIK_ADLARI.get(satir.get("cekim_sikligi", "").lower(),
                                                  satir.get("cekim_sikligi", "").lower())
     satir["magaza"] = satir.get("magaza", "").lower().replace("ş", "s").replace("ı", "i").replace("i̇", "i")
+    otomatik = {} if satir.get("platform") else _otomatik_kaynak(satir.get("kaynak_url", ""))
+    if otomatik:                     # yemek sitesi şubesi: haftalık çekimde otomatik okunur
+        satir.update(otomatik)
+        satir["menu_adi"] = satir.get("menu_adi") or satir.get("urun", "")
+        satir["sicaklik"] = satir.get("sicaklik", "").lower().replace("ı", "i").replace("ğ", "g")
     for alan, ad in (("marka_isletme", "işletme / market"), ("urun", "ürün"), ("il", "il"), ("grup", "grup"),
                      ("anket_kategorisi", "kategori"), ("birim_turu", "birim"), ("birim_miktar", "miktar"),
                      ("cekim_sikligi", "sıklık")):

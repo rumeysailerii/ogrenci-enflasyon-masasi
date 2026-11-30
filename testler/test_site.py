@@ -226,3 +226,25 @@ def test_eksik_veri_ve_yayimla(site):
     r = c.post("/yonetici/yayimla")
     assert r.status_code == 200 and "Yayımlandı: hesaplama no 2" in r.text
     assert c.get("/yonetici/excel").status_code == 200
+
+
+def test_yemeksepeti_subesi_otomatik_cekime_girer(site):
+    """Ürün Excel'indeki bağlantı bir Yemeksepeti şube sayfasıysa ürün otomatik çekilecek ürün olur
+    ve haftalık çekimin sayfa listesine girer."""
+    from enflasyon.cekim import sayfalari_olustur
+    c = _giris(site)
+    tablo = pd.DataFrame([["Ankara", "Burger King", "Benim İkilim", "Burger", "porsiyon", "1", "haftalık",
+                           "https://www.yemeksepeti.com/restaurant/zz9k/burger-king-zz9k", "Benim İkilim Menü"],
+                          ["Ankara", "Popeyes", "Tavuk Menü", "Tavuk", "porsiyon", "1", "haftalık",
+                           "https://tgoyemek.com/restoranlar/987654", ""]],
+                         columns=["il", "işletme / market", "ürün", "grup", "birim", "miktar", "sıklık", "bağlantı",
+                                  "menü adı"])
+    r = c.post("/yonetici/urunler/excel", files={"dosya": ("u.xlsx", _excel(tablo), "x")})
+    assert "2 ürün eklendi" in r.text, r.text[-1500:]
+    onbellek_temizle()
+    k = {u["urun_id"]: u for u in urunleri_oku(PROJE, ayarlari_oku(PROJE))}
+    bk, pp = k["burger_king__benim_ikilim_ankara"], k["popeyes__tavuk_menu_ankara"]
+    assert (bk["platform"], bk["sube_kodu"], bk["veri_girisi"], bk["menu_adi"]) == \
+        ("yemeksepeti", "zz9k", "otomatik", "Benim İkilim Menü")
+    assert (pp["platform"], pp["sube_kodu"], pp["menu_adi"]) == ("trendyol_go", "987654", "Tavuk Menü")
+    assert {"yemeksepeti__zz9k", "trendyol_go__987654"} <= set(sayfalari_olustur([bk, pp]))
