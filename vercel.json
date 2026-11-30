@@ -1,11 +1,21 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["sin1"],
-  "functions": {
-    "api/index.py": {
-      "maxDuration": 60,
-      "includeFiles": "{config,enflasyon,web,pano,manuel_giris}/**"
+  "services": {
+    "app": {
+      "root": ".",
+      "framework": "fastapi"
+    },
+    "pano": {
+      "root": "pano",
+      "runtime": "python"
     }
   },
-  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }]
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "app"
+      }
+    }
+  ]
 }
