@@ -19,7 +19,7 @@ from sqlalchemy import select
 
 from . import veritabani as vt
 from .endeks import hafta_ayi, hafta_baslangici, hafta_kodu
-from .katalog import aktif_mi, ayarlari_oku, urunleri_oku
+from .katalog import aktif_mi, ayarlari_oku, ilde_mi, urun_ili, urunleri_oku
 
 NEDENLER = {
     "bulunamadi": "Sitede/menüde bulunamadı",
@@ -33,11 +33,13 @@ NEDENLER = {
 }
 
 
-def eksik_veri_raporu(proje: Path, hafta: str | None = None, test_dahil: bool = False) -> list[dict]:
+def eksik_veri_raporu(proje: Path, hafta: str | None = None, test_dahil: bool = False,
+                      il: str | None = None) -> list[dict]:
+    """il verilirse yalnız o ilin ürünleri (ve her ilde geçerli 'tum' ürünleri)."""
     ayar = ayarlari_oku(proje)
     hafta = hafta or hafta_kodu(date.today())
     ay = hafta_ayi(hafta)
-    urunler = {u["urun_id"]: u for u in urunleri_oku(proje, ayar) if aktif_mi(u)}
+    urunler = {u["urun_id"]: u for u in urunleri_oku(proje, ayar) if aktif_mi(u) and ilde_mi(u, il)}
     g, c, k = vt.fiyat_gozlemleri, vt.sayfa_cekimleri, vt.calismalar
     with vt.proje_motoru(proje, ayar).connect() as bag:
         satirlar = bag.execute(
@@ -59,7 +61,7 @@ def eksik_veri_raporu(proje: Path, hafta: str | None = None, test_dahil: bool = 
             bu_donem.setdefault(s["urun_id"], []).append(s)
 
     rapor = []
-    for uid, u in sorted(urunler.items(), key=lambda x: (x[1]["anket_kategorisi"], x[1]["grup"], x[0])):
+    for uid, u in sorted(urunler.items(), key=lambda x: (urun_ili(x[1]), x[1]["anket_kategorisi"], x[1]["grup"], x[0])):
         gozlemler = [s for s in bu_donem.get(uid, []) if s["veri_kaynagi"] != "baz"]
         if any(s["durum"] == "gecerli" for s in gozlemler):
             continue
@@ -78,7 +80,7 @@ def eksik_veri_raporu(proje: Path, hafta: str | None = None, test_dahil: bool = 
             hafta_once = (hafta_baslangici(hafta) - hafta_baslangici(hafta_kodu(date.fromisoformat(sonuncu)))).days // 7
         rapor.append({
             "donem": ay if u["cekim_sikligi"] == "aylik" else hafta,
-            "urun_id": uid, "anket_kategorisi": u["anket_kategorisi"], "grup": u["grup"],
+            "il": urun_ili(u), "urun_id": uid, "anket_kategorisi": u["anket_kategorisi"], "grup": u["grup"],
             "isletme_magaza": u["marka_isletme"], "urun": u["urun"], "platform": u["platform"],
             "veri_girisi": "manuel" if manuel else "otomatik", "durum": durum, "neden": neden,
             "ayrinti": ayrinti, "son_gecerli_fiyat_tarihi": sonuncu or "",

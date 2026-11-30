@@ -25,6 +25,15 @@ ALT_KATEGORI_ADLARI = {"disarida_yeme_icme": "Dışarıda yeme-içme", "market_g
                        "kultur_eglence": "Kültür / eğlence", "kisisel_bakim": "Kişisel bakım / temizlik"}
 
 
+# İllerin grafik renkleri (sabit sıra; tüm iller serisi koyu gri)
+IL_RENKLERI = {"istanbul": "#2a78d6", "ankara": "#eb6834", "izmir": "#1baf7a"}
+TUM_ILLER_RENGI = "#6b6862"
+
+
+def il_rengi(il: str, sira: int = 0) -> str:
+    return IL_RENKLERI.get(il) or (TUM_ILLER_RENGI if il == "tum" else SERI_RENKLERI[(sira + 3) % len(SERI_RENKLERI)])
+
+
 def ad(kod: str) -> str:
     """Kodun okunur adı (yemek -> Yemek, market_gida -> Market gıda; gruplar zaten okunur)."""
     return SERI_ADLARI.get(kod) or ALT_KATEGORI_ADLARI.get(kod) or kod
@@ -61,17 +70,23 @@ def cizgi(df: pd.DataFrame, seri_sutunu: str | None, y_baslik: str, renkler: dic
 def yayimlanan_hesaplama(motor) -> tuple[int | None, pd.DataFrame]:
     """Son kayıtlı (yayımlanan) hesaplama: test çekimleri hariç, liste fiyatı yan serisi hariç,
     ödenen fiyatla yapılmış en büyük numaralı hesaplama."""
-    from sqlalchemy import func, select
+    from sqlalchemy import func, inspect, select
 
     from enflasyon import veritabani as vt
     e = vt.endeks_degerleri
     with motor.connect() as bag:
+        # Okur bağlantısı tabloyu güncelleyemez: il sütunu henüz eklenmemiş (eski) bir
+        # veritabanında da çalışsın diye yalnız var olan sütunlar okunur.
+        mevcut = {c["name"] for c in inspect(bag).get_columns("endeks_degerleri")}
         hid = bag.execute(select(func.max(e.c.hesaplama_id))
                           .where(e.c.yontem_surumu.like("%test_dahil=0%"))
                           .where(e.c.yontem_surumu.not_like("%normal_fiyat%"))).scalar()
         if hid is None:
             return None, pd.DataFrame()
-        df = pd.DataFrame(bag.execute(select(e).where(e.c.hesaplama_id == hid)).mappings().all())
+        df = pd.DataFrame(bag.execute(select(*[c for c in e.c if c.name in mevcut])
+                                      .where(e.c.hesaplama_id == hid)).mappings().all())
+    if "il" not in df:
+        df["il"] = vt.ESKI_HESAPLAMA_ILI
     df["endeks"] = df["endeks"].astype(float)
     return hid, df
 
@@ -81,12 +96,13 @@ def aylik_tablo(df: pd.DataFrame) -> pd.DataFrame:
     from enflasyon.endeks import hafta_ayi
     if df.empty:
         return pd.DataFrame()
+    anahtar = ["il", "seviye", "kod"] if "il" in df else ["seviye", "kod"]
     d = df.assign(ay=df["donem"].map(hafta_ayi))
-    ay = d.groupby(["seviye", "kod", "ay"], as_index=False)["endeks"].mean()
-    ay = ay.sort_values(["seviye", "kod", "ay"])
-    ay["aylik_degisim"] = ay.groupby(["seviye", "kod"])["endeks"].pct_change() * 100
-    onceki_yil = ay.assign(ay=ay["ay"].map(lambda a: f"{int(a[:4]) + 1}{a[4:]}"))[["seviye", "kod", "ay", "endeks"]]
-    ay = ay.merge(onceki_yil.rename(columns={"endeks": "gecen_yil"}), on=["seviye", "kod", "ay"], how="left")
+    ay = d.groupby([*anahtar, "ay"], as_index=False)["endeks"].mean()
+    ay = ay.sort_values([*anahtar, "ay"])
+    ay["aylik_degisim"] = ay.groupby(anahtar)["endeks"].pct_change() * 100
+    onceki_yil = ay.assign(ay=ay["ay"].map(lambda a: f"{int(a[:4]) + 1}{a[4:]}"))[[*anahtar, "ay", "endeks"]]
+    ay = ay.merge(onceki_yil.rename(columns={"endeks": "gecen_yil"}), on=[*anahtar, "ay"], how="left")
     ay["yillik_degisim"] = (ay["endeks"] / ay["gecen_yil"] - 1) * 100
     return ay.drop(columns="gecen_yil")
 

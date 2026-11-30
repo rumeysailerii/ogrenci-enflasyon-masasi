@@ -21,13 +21,17 @@ import yaml  # pip install pyyaml
 # Katalogda olması ZORUNLU sütunlar. Diğerleri (site_urun_kodu, veri_girisi,
 # boy ...) isteğe bağlıdır; yoksa boş kabul edilir.
 ZORUNLU_SUTUNLAR = [
-    "urun_id", "aktif", "anket_kategorisi", "grup", "marka_isletme", "urun",
+    "urun_id", "aktif", "il", "anket_kategorisi", "grup", "marka_isletme", "urun",
     "birim_turu", "birim_miktar", "platform", "kaynak_url", "agirlik", "cekim_sikligi",
 ]
 ANKET_KATEGORILERI = {"saglik", "ulasim", "barinma", "yemek", "sosyal_yasam"}
 BIRIM_TURLERI = {"porsiyon", "adet", "g", "ml", "kwh", "m3", "m2"}
 SIKLIKLAR = {"haftalik", "aylik"}
 EVET_HAYIR = {"evet": True, "hayır": False, "hayir": False}
+# Katalogdaki 'il' sütununda: ayarlar.yaml -> iller altındaki kodlardan biri ya da
+# TUM_ILLER ('tum'): her ilde aynı fiyatla satılan ürün (her ilin endeksine girer).
+# Endeks sonuçlarında aynı kod "illerin birlikte" serisini gösterir.
+TUM_ILLER = "tum"
 # Ağırlık toplamı 1'den en fazla bu kadar sapabilir (yuvarlama payı)
 TOLERANS = 0.001
 
@@ -79,6 +83,31 @@ def ayarlari_oku(proje: Path) -> dict:
 
 def aktif_mi(satir: dict) -> bool:
     return EVET_HAYIR.get((satir.get("aktif") or "").lower(), False)
+
+
+def iller(ayar: dict) -> dict[str, dict]:
+    """ayarlar.yaml -> iller: {kod: {"ad": ..., "agirlik": ...}} (yazıldığı sırada).
+    Eski ayar dosyalarında bölüm yoksa yalnız İstanbul vardır."""
+    tablo = ayar.get("iller") or {"istanbul": {"ad": "İstanbul", "agirlik": 1}}
+    return {k: {"ad": (v or {}).get("ad") or k, "agirlik": float((v or {}).get("agirlik", 1))}
+            for k, v in tablo.items()}
+
+
+def il_adi(ayar: dict, kod: str | None) -> str:
+    if kod == TUM_ILLER:
+        return "Tüm iller"
+    return iller(ayar).get(kod or "", {}).get("ad") or (kod or "—")
+
+
+def urun_ili(satir: dict) -> str:
+    """Ürünün ili (katalogdaki 'il' sütunu). Sütun eski katalogda yoksa İstanbul sayılır:
+    il ayrımından önceki bütün ürünler İstanbul'daydı."""
+    return (satir.get("il") or "").strip().lower() or "istanbul"
+
+
+def ilde_mi(satir: dict, il: str | None) -> bool:
+    """Ürün bu ilin endeksine girer mi? (kendi ili ya da 'tum'). il=None: her ürün."""
+    return il is None or urun_ili(satir) in (il, TUM_ILLER)
 
 
 def urunleri_oku(proje: Path, ayar: dict) -> list[dict]:
@@ -156,6 +185,12 @@ def kontrol_et(proje: Path, sessiz: bool = False) -> list[Bulgu]:
                 continue
         urunler.extend(satirlar)
 
+    il_tablosu = iller(ayar)
+    gecerli_iller = [*il_tablosu, TUM_ILLER]
+    t = sum(v["agirlik"] for v in il_tablosu.values())
+    if abs(t - 1) > TOLERANS:
+        bulgular.append(Bulgu("HATA", "ayarlar.yaml/iller", f"il ağırlıkları toplamı {t:.3f}, 1 olmalı"))
+
     gorulen_id: dict[str, str] = {}
     for s in urunler:
         yer = s["_yer"]
@@ -167,6 +202,10 @@ def kontrol_et(proje: Path, sessiz: bool = False) -> list[Bulgu]:
             bulgular.append(Bulgu("HATA", yer, f"urun_id tekrar ediyor (ilk: {gorulen_id[uid]})"))
         gorulen_id[uid] = yer
 
+        # 'il' boş bırakılırsa ürün yanlışlıkla İstanbul'a sayılmasın diye hata verilir
+        if "il" in s and (not s["il"] or urun_ili(s) not in gecerli_iller):
+            bulgular.append(Bulgu("HATA", yer, f"il boş ya da bilinmiyor ('{s['il']}'); şunlardan biri olmalı: "
+                                  f"{', '.join(gecerli_iller)}"))
         if s["aktif"].lower() not in EVET_HAYIR:
             bulgular.append(Bulgu("HATA", yer, f"aktif 'evet' ya da 'hayır' olmalı, '{s['aktif']}' yazılmış"))
         if s["anket_kategorisi"] not in ANKET_KATEGORILERI:
@@ -228,28 +267,35 @@ def kontrol_et(proje: Path, sessiz: bool = False) -> list[Bulgu]:
         if not paylar:
             bulgular.append(Bulgu("HATA", f"grup '{grup}'", "mağaza ağırlık tablosunda bu grup da varsayılan satır da yok"))
             continue
-        gozlenen = {s.get("magaza") for s in urunler if s["grup"] == grup and EVET_HAYIR.get(s["aktif"].lower())}
-        eksik = [f"{m} %{paylar[m] * 100:g}" for m in MAGAZALAR if paylar.get(m, 0) > 0 and m not in gozlenen]
-        if eksik and gozlenen:
-            bulgular.append(Bulgu("UYARI", f"grup '{grup}'", "şu marketlerin payı için aktif ürün yok (manuel giriş "
-                                  "ya da 'kapsam dışı'): " + ", ".join(eksik)))
+        for il in il_tablosu:      # her ilin endeksi kendi ürünleriyle hesaplanır
+            gozlenen = {s.get("magaza") for s in urunler if s["grup"] == grup and ilde_mi(s, il)
+                        and EVET_HAYIR.get(s["aktif"].lower())}
+            eksik = [f"{m} %{paylar[m] * 100:g}" for m in MAGAZALAR if paylar.get(m, 0) > 0 and m not in gozlenen]
+            if eksik and gozlenen:
+                bulgular.append(Bulgu("UYARI", f"{il_adi(ayar, il)} · grup '{grup}'", "şu marketlerin payı için "
+                                      "aktif ürün yok (manuel giriş ya da 'kapsam dışı'): " + ", ".join(eksik)))
 
     # --- 3b) Grup içi ağırlıklar (market dışı gruplar) -----------------------
-    # Sadece AKTİF ürünler sayılır. Toplam 1 olmalı; tek istisna: gruptaki
-    # tüm ağırlıklar birbirine eşitse (ör. hepsi 1) "eşit ağırlık" kabul edilir.
-    grup_agirlik: dict[str, list[float]] = defaultdict(list)
+    # Sadece AKTİF ürünler sayılır, HER İL AYRI (bir ilin grubu = o ilin ürünleri +
+    # 'tum' ürünleri). Toplam 1 olmalı; tek istisna: gruptaki tüm ağırlıklar
+    # birbirine eşitse (ör. hepsi 1) "eşit ağırlık" kabul edilir.
+    grup_agirlik: dict[tuple[str, str], list[float]] = defaultdict(list)
     for s in urunler:
         if EVET_HAYIR.get(s["aktif"].lower()) and s["grup"] not in market_gruplari:
-            try:
-                grup_agirlik[s["grup"]].append(float(s["agirlik"]))
-            except ValueError:
-                pass
-    for grup, ag in grup_agirlik.items():
+            for il in il_tablosu:
+                if not ilde_mi(s, il):
+                    continue
+                try:
+                    grup_agirlik[(il, s["grup"])].append(float(s["agirlik"]))
+                except ValueError:
+                    pass
+    for (il, grup), ag in grup_agirlik.items():
         toplam = sum(ag)
         if len(set(ag)) == 1:
             continue  # hepsi eşit -> eşit ağırlık
         if abs(toplam - 1) > TOLERANS:
-            bulgular.append(Bulgu("HATA", f"grup '{grup}'", f"aktif ürün ağırlıklarının toplamı {toplam:.3f}, 1 olmalı"))
+            bulgular.append(Bulgu("HATA", f"{il_adi(ayar, il)} · grup '{grup}'",
+                                  f"aktif ürün ağırlıklarının toplamı {toplam:.3f}, 1 olmalı"))
 
     # --- 4) Grup -> alt kategori -> anket kategorisi ağırlıkları ------------
     # Bir alt kategorideki grupların hepsi aynı ağırlıktaysa (ör. hepsi 1) eşit ağırlık sayılır.
@@ -273,6 +319,8 @@ def kontrol_et(proje: Path, sessiz: bool = False) -> list[Bulgu]:
     sayfalar = {kaynak_kimligi(s) for s in aktif if s["platform"] != "manuel"}
     if not sessiz:
         print(f"Toplam {len(urunler)} ürün, {len(aktif)} aktif, {len(sayfalar)} farklı sayfa çekilecek.")
+        dagilim = ", ".join(f"{il_adi(ayar, il)} {sum(urun_ili(s) == il for s in aktif)}" for il in gecerli_iller)
+        print(f"İllere göre aktif ürün: {dagilim}.")
     return bulgular
 
 

@@ -201,7 +201,34 @@ birlikte açıklanır.
   karşılaştırılır (bir hafta, perşembesi hangi aydaysa o aya sayılır).
 - **Yıllık:** aylık ortalama, 12 ay önceki aylık ortalamayla karşılaştırılır.
 
-### 6.7 Yan seri ve kayıt
+### 6.7 İller (İstanbul, Ankara, İzmir)
+
+Endeks **her il için ayrı** hesaplanır (yöntem sürümü `v2`). Katalogdaki her ürünün
+`il` sütunu vardır: `istanbul`, `ankara`, `izmir` ya da `tum`. `tum`, her ilde aynı
+fiyatla satılan ürünler içindir (ör. dijital abonelikler); bu ürünler her ilin
+endeksine girer.
+
+- Bir ilin endeksi yalnızca o ilin ürünleriyle (ve `tum` ürünleriyle) hesaplanır;
+  6.3–6.5'teki kurallar il içinde aynen uygulanır. Grup, alt kategori ve kategori
+  ağırlıkları her ilde aynıdır; bir ilde ürünü olmayan grubun ağırlığı o ilde
+  diğer gruplara oransal dağılır.
+- Market gruplarında ürün ağırlığı *mağaza payı ÷ o İLDEKİ o mağazadaki ürün sayısı*
+  ile hesaplanır. Mağaza payları (`magaza_agirliklari.csv`) şimdilik her ilde aynıdır.
+- **Tüm iller** serisi (sonuçlarda il kodu `tum`) her düzeyde illerin endekslerinin
+  il ağırlıklarıyla (`ayarlar.yaml → iller`) zincirleme ortalamasıdır:
+
+      bağ(t) = Σ w_il · I_il(t) ÷ Σ w_il · I_il(t−1)    [t−1 ve t'de değeri olan iller]
+      I_tüm(t) = I_tüm(t−1) · bağ(t)
+
+  Ölçümü sonradan başlayan bir il, katıldığı haftadan sonraki değişimleriyle seriye
+  girer; seride yapay sıçrama olmaz. Ürünü olmayan il hesaba girmez.
+- İllerin endeksleri fiyat **düzeyini** değil, bazdan bu yana **değişimi** karşılaştırır.
+  Fiyat düzeyi karşılaştırması için yönetici ekranındaki grup ortalama birim fiyatlarına
+  (TL/kg, TL/porsiyon …) bakılır.
+- İl ayrımından önceki hesaplamalar (`v1`) yalnızca İstanbul verisiyle yapıldığı için
+  veritabanında `istanbul` olarak işaretlenir.
+
+### 6.8 Yan seri ve kayıt
 
 Aynı endeks **liste (üstü çizili) fiyatlarla** da hesaplanır
 (`python -m enflasyon endeks --liste-fiyati`). İki seri arasındaki fark,

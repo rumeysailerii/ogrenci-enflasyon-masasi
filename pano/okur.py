@@ -18,11 +18,11 @@ PROJE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJE))
 
 from enflasyon.endeks import hafta_baslangici  # noqa: E402
-from enflasyon.katalog import ayarlari_oku  # noqa: E402
+from enflasyon.katalog import TUM_ILLER, ayarlari_oku, il_adi, iller  # noqa: E402
 from enflasyon.veritabani import baglanti_hatasi_nedeni, salt_okunur_motor  # noqa: E402
 from pano.ortak import (ALANLAR, SEVIYE_ADLARI, ad, alan_grafigi, alan_ozeti, aylik_tablo,  # noqa: E402
-                        bulten_cumlesi, cizgi, cizgi_rengi, kart_html, kartlar_html, liste_html, stil,
-                        tr_sayi, yayimlanan_hesaplama)
+                        bulten_cumlesi, cizgi, cizgi_rengi, il_rengi, kart_html, kartlar_html, liste_html,
+                        stil, tr_sayi, yayimlanan_hesaplama)
 
 
 @st.cache_data(ttl=300, show_spinner="Yayımlanan endeks yükleniyor…")
@@ -76,12 +76,95 @@ def kunye(hid: int, df: pd.DataFrame) -> None:
 
 
 # ---------------------------------------------------------------------------
+# İl seçimi: her sayfa seçilen ilin endeksini gösterir; seçim sayfalar arasında korunur.
+# ---------------------------------------------------------------------------
+IL_TERCIHI = "il_tercihi"
+
+
+def veri_olan_iller(df: pd.DataFrame) -> list[str]:
+    """Yayımlanan hesaplamada değeri olan iller (ayarlardaki sırayla; 'tum' hariç)."""
+    var = set(df["il"])
+    sira = [*iller(ayarlari_oku(PROJE)), *sorted(var)]
+    return [il for il in dict.fromkeys(sira) if il in var and il != TUM_ILLER]
+
+
+def il_etiketi(il: str, sayi: int) -> str:
+    if il == TUM_ILLER:
+        return f"{sayi} il birlikte" if sayi > 1 else "Tüm iller"
+    return il_adi(ayarlari_oku(PROJE), il)
+
+
+def il_secimi(df: pd.DataFrame) -> tuple[str, pd.DataFrame]:
+    """Sayfanın başındaki il seçici. Döndürür: (seçilen il, o ilin satırları).
+    Birden çok ilin verisi varsa ilk seçenek "N il birlikte" serisidir."""
+    il_veri = veri_olan_iller(df)
+    secenekler = ([TUM_ILLER] if len(il_veri) > 1 and TUM_ILLER in set(df["il"]) else []) + il_veri
+    if not secenekler:
+        return TUM_ILLER, df.iloc[0:0]
+    if len(secenekler) == 1:
+        secili = secenekler[0]
+        st.caption(f"📍 {il_etiketi(secili, 1)} — şimdilik yalnız bu ilin verisi yayımlandı.")
+    else:
+        onceki = st.session_state.get(IL_TERCIHI)
+        secili = st.segmented_control(
+            "İl", secenekler, format_func=lambda i: il_etiketi(i, len(il_veri)),
+            default=onceki if onceki in secenekler else secenekler[0], key="il_secici")
+        secili = secili or (onceki if onceki in secenekler else secenekler[0])
+        st.session_state[IL_TERCIHI] = secili
+        if secili == TUM_ILLER:
+            ayar = ayarlari_oku(PROJE)
+            w = iller(ayar)
+            toplam = sum(w[i]["agirlik"] for i in il_veri if i in w) or 1
+            paylar = ", ".join(f"{il_adi(ayar, i)} %{tr_sayi(w[i]['agirlik'] / toplam * 100, 0)}"
+                               for i in il_veri if i in w)
+            st.caption(f"İllerin endekslerinin ağırlıklı ortalaması ({paylar}). Bir il sonradan katıldıysa "
+                       "katıldığı haftadan sonraki değişimleriyle hesaba girer.")
+    return secili, df[df["il"] == secili]
+
+
+def iller_grafigi(df: pd.DataFrame, seviye: str, kod: str, aylik: bool = False) -> None:
+    """Aynı serinin (ör. genel endeks, kira) illere göre çizgileri ve son değer listesi."""
+    il_veri = veri_olan_iller(df)
+    if len(il_veri) < 2:
+        return
+    secim = df[(df["seviye"] == seviye) & (df["kod"] == kod) & df["il"].isin(il_veri)]
+    if secim.empty:
+        return
+    ay = aylik_tablo(secim) if aylik else None
+    sol, sag = st.columns([1.7, 1], gap="large")
+    adlar = {il: il_etiketi(il, len(il_veri)) for il in il_veri}
+    with sol:
+        if aylik:
+            c = ay.rename(columns={"ay": "donem"}).assign(seri=lambda d: d["il"].map(adlar), deger=lambda d: d["endeks"])
+        else:
+            c = secim.assign(seri=secim["il"].map(adlar), deger=secim["endeks"])
+        renkler = {adlar[il]: il_rengi(il, i) for i, il in enumerate(il_veri) if adlar[il] in set(c["seri"])}
+        st.altair_chart(cizgi(c, "seri", "Endeks (baz = 100)", renkler, yukseklik=280,
+                              x_baslik="Ay" if aylik else "Hafta"), width="stretch")
+    with sag:
+        satirlar = []
+        tam_ay = aylik_tablo(secim)
+        for il in il_veri:
+            o = alan_ozeti(secim[secim["il"] == il], tam_ay[tam_ay["il"] == il], seviye, kod, aylik)
+            if o:
+                satirlar.append((f"<span class='n' style='background:{il_rengi(il)}'></span>{adlar[il]}",
+                                 tr_sayi(o["endeks"]), o["degisim"], o["donem"], None))
+        st.markdown(liste_html(satirlar), unsafe_allow_html=True)
+        st.caption("Her ilin endeksi kendi fiyatlarıyla hesaplanır; baz haftasında hepsi 100'dür. "
+                   "Değerler illerin fiyat DÜZEYİNİ değil, bazdan bu yana DEĞİŞİMİNİ karşılaştırır.")
+
+
+# ---------------------------------------------------------------------------
 def sayfa_genel():
-    hid, df = yukle_ya_da_dur()
+    hid, tum_df = yukle_ya_da_dur()
     st.markdown(stil(), unsafe_allow_html=True)
     st.title("Öğrenci Enflasyon Masası")
     st.write("Üniversite öğrencilerinin her hafta ödediği fiyatları izleyen bağımsız endeks.")
-    kunye(hid, df)
+    kunye(hid, tum_df)
+    il, df = il_secimi(tum_df)
+    if df.empty:
+        st.info("Bu il için henüz yayımlanmış bir değer yok.")
+        return
 
     haftalar = sorted(df["donem"].unique())
     son = haftalar[-1]
@@ -127,11 +210,20 @@ def sayfa_genel():
     if len(haftalar) == 1:
         st.caption("Şu an yalnızca baz haftası var; çizgiler ikinci haftadan itibaren oluşacak.")
 
+    # 4) İllere göre genel endeks
+    if len(veri_olan_iller(tum_df)) > 1:
+        st.subheader("İllere göre genel endeks")
+        iller_grafigi(tum_df, "genel", "GENEL")
+
 
 def sayfa_kategoriler():
     hid, df = yukle_ya_da_dur()
     st.header("Kategoriler ve gruplar")
     kunye(hid, df)
+    _, df = il_secimi(df)
+    if df.empty:
+        st.info("Bu il için henüz yayımlanmış bir değer yok.")
+        return
     kategoriler = sorted(df.loc[df["seviye"] == "anket_kategorisi", "kod"].unique(), key=ad)
     kat = st.segmented_control("Kategori", kategoriler, format_func=ad, default=kategoriler[0] if kategoriler else None)
     if not kat:
@@ -180,17 +272,19 @@ def _gruplar_csv() -> list[dict]:
 def alan_sayfasi(alt: str, baslik: str, aciklama: str, aylik: bool = False) -> None:
     """Bir alanın (alt kategorinin) kendi endeksi: bülten, kartlar ve gruplar.
     aylik=True (kira): veri ayda bir geldiği için değişimler ve grafik aylıktır."""
-    hid, df = yukle_ya_da_dur()
+    hid, tum_df = yukle_ya_da_dur()
     st.markdown(stil(), unsafe_allow_html=True)
     st.header(baslik)
     st.write(aciklama)
-    kunye(hid, df)
+    kunye(hid, tum_df)
+    il, df = il_secimi(tum_df)
     bilgi = ALANLAR[alt]
     ton, renk = bilgi["ton"], cizgi_rengi(bilgi["ton"])
     ay = aylik_tablo(df)
-    o = alan_ozeti(df, ay, "alt_kategori", alt, aylik)
+    o = alan_ozeti(df, ay, "alt_kategori", alt, aylik) if not df.empty else None
     if not o:
-        st.info("Bu alan için henüz yayımlanmış bir değer yok; ilk fiyatlar girilip endeks yayımlanınca burada görünür.")
+        st.info("Bu alan için " + ("" if il == TUM_ILLER else f"{il_adi(ayarlari_oku(PROJE), il)} ilinde ")
+                + "henüz yayımlanmış bir değer yok; ilk fiyatlar girilip endeks yayımlanınca burada görünür.")
         return
 
     gruplar_bilgi = [g for g in _gruplar_csv() if g["alt_kategori"] == alt]
@@ -251,9 +345,15 @@ def alan_sayfasi(alt: str, baslik: str, aciklama: str, aylik: bool = False) -> N
     if o["durum"] == "yerine_konan":
         st.warning("Son dönemde bu alanda yeni fiyat yok; değer tahminidir ve veri gelince düzeltilir.")
 
+    # 3) İllere göre bu alan
+    if len(veri_olan_iller(tum_df[(tum_df["seviye"] == "alt_kategori") & (tum_df["kod"] == alt)])) > 1:
+        st.subheader(f"İllere göre {baslik.lower()}")
+        iller_grafigi(tum_df[(tum_df["seviye"] == "alt_kategori") & (tum_df["kod"] == alt)],
+                      "alt_kategori", alt, aylik)
+
     if not gruplar:
         return
-    # 3) Gruplar: liste + seçilen grubun grafiği
+    # 4) Gruplar: liste + seçilen grubun grafiği
     st.subheader("Gruplar")
     sol, sag = st.columns([1, 1.5], gap="large")
     with sol:
@@ -299,6 +399,10 @@ def sayfa_aylik():
     kunye(hid, df)
     st.write("Aylık endeks, ayın haftalık endekslerinin ortalamasıdır. Değişimler bir önceki aya ve "
              "geçen yılın aynı ayına göredir.")
+    _, df = il_secimi(df)
+    if df.empty:
+        st.info("Bu il için henüz yayımlanmış bir değer yok.")
+        return
     ay = aylik_tablo(df)
     ay = ay[ay["seviye"].isin(["genel", "anket_kategorisi", "alt_kategori"])].copy()
     ay["düzey"], ay["ad"] = ay["seviye"].map(SEVIYE_ADLARI), ay["kod"].map(ad)
@@ -341,6 +445,14 @@ sonraki hesaplamada son haftaları düzeltebilir; bu yüzden her yayımın bir *
 
 **Aylık ve yıllık değişim:** Ayın haftalık endekslerinin ortalaması alınır ve önceki aya / geçen yılın
 aynı ayına göre karşılaştırılır.
+
+**İller:** Endeks **İstanbul, Ankara ve İzmir** için ayrı ayrı hesaplanır. Her ilin endeksi o ildeki
+restoranların, marketlerin ve kampüs çevresi kiraların fiyatlarıyla hesaplanır; her ilde aynı fiyatla
+satılan ürünler (ör. dijital abonelikler) her ilin endeksine girer. **İllerin birlikte** serisi, illerin
+endekslerinin sabit il ağırlıklarıyla ortalamasıdır. Bir ilin ölçümü sonradan başladıysa o il, katıldığı
+haftadan sonraki değişimleriyle hesaba girer; seride yapay sıçrama olmaz. İllerin endeksleri fiyat
+*düzeyini* değil, bazdan bu yana *değişimi* gösterir: Ankara'nın endeksinin İstanbul'unkinden yüksek
+olması Ankara'nın daha pahalı olduğu anlamına gelmez, fiyatların orada daha çok arttığı anlamına gelir.
 """)
     st.subheader("Veri kaynakları")
     st.markdown("- **Restoran ve kafe menüleri:** Yemeksepeti, Trendyol Go ve işletmelerin kendi siteleri\n"
@@ -356,9 +468,10 @@ def sayfa_indir():
     hid, df = yukle_ya_da_dur()
     st.header("Veriyi indir")
     kunye(hid, df)
-    st.write("Yayımlanan hesaplamanın bütün haftalık değerleri (genel, kategori, alt kategori, grup).")
-    cikti = df[["donem", "seviye", "kod", "endeks", "durum", "gozlem_sayisi"]].rename(
-        columns={"donem": "hafta", "gozlem_sayisi": "fiyati_izlenen_urun"}).sort_values(["hafta", "seviye", "kod"])
+    st.write("Yayımlanan hesaplamanın bütün haftalık değerleri (genel, kategori, alt kategori, grup), "
+             "her il için ayrı. **il** sütunu: istanbul, ankara, izmir; **tum** = illerin birlikte serisi.")
+    cikti = df[["il", "donem", "seviye", "kod", "endeks", "durum", "gozlem_sayisi"]].rename(
+        columns={"donem": "hafta", "gozlem_sayisi": "fiyati_izlenen_urun"}).sort_values(["il", "hafta", "seviye", "kod"])
     st.download_button("Haftalık endeks (CSV)", cikti.to_csv(index=False).encode("utf-8-sig"),
                        file_name=f"ogrenci_enflasyon_endeksi_hesaplama_{hid}_haftalik.csv", mime="text/csv",
                        type="primary")

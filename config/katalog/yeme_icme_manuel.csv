@@ -1,7 +1,7 @@
-urun_id,aktif,anket_kategorisi,grup,marka_isletme,urun,menu_adi,birim_turu,birim_miktar,sicaklik,platform,sube_kodu,kaynak_url,agirlik,cekim_sikligi,baz_fiyat_tl,baz_tarih,not,site_urun_kodu,veri_girisi
-kampus_kantini__cay_ince_belli,hayır,yemek,Çay ve soğuk içecek,Kampüs Kantini,Çay (ince belli),,porsiyon,1,sicak,manuel,,,1,haftalik,,,ÖRNEK – hangi kantin olduğu netleşince aktif yapılacak,,manuel
-kampus_kantini__su_0_5_l,hayır,yemek,Çay ve soğuk içecek,Kampüs Kantini,Su 0.5 L,,ml,500,,manuel,,,1,haftalik,,,ÖRNEK,,manuel
-kampus_kantini__ayran_200_ml,hayır,yemek,Çay ve soğuk içecek,Kampüs Kantini,Ayran 200 ml,,ml,200,,manuel,,,1,haftalik,,,ÖRNEK – şişe/bardak boyu sabit tutulmalı,,manuel
-kampus_simitcisi__simit,hayır,yemek,Fırın/kahvaltı,Kampüs Önü Simitçi,Simit,,adet,1,,manuel,,,1,haftalik,,,ÖRNEK – sabit bir satış noktası seçilmeli,,manuel
-universite_yemekhanesi__ogrenci_tabldot,hayır,yemek,Yemekhane,Üniversite Yemekhanesi,Öğrenci tabldot ücreti,,porsiyon,1,,manuel,,,0.5,aylik,,,ÖRNEK – üniversitenin duyurusundan,,manuel
-kyk__yemek_ucreti,hayır,yemek,Yemekhane,KYK,Yurt yemek ücreti (öğrenci payı),,porsiyon,1,,manuel,,,0.5,aylik,,,ÖRNEK,,manuel
+urun_id,aktif,il,anket_kategorisi,grup,marka_isletme,urun,menu_adi,birim_turu,birim_miktar,sicaklik,platform,sube_kodu,kaynak_url,agirlik,cekim_sikligi,baz_fiyat_tl,baz_tarih,not,site_urun_kodu,veri_girisi
+kampus_kantini__cay_ince_belli,hayır,istanbul,yemek,Çay ve soğuk içecek,Kampüs Kantini,Çay (ince belli),,porsiyon,1,sicak,manuel,,,1,haftalik,,,ÖRNEK – hangi kantin olduğu netleşince aktif yapılacak,,manuel
+kampus_kantini__su_0_5_l,hayır,istanbul,yemek,Çay ve soğuk içecek,Kampüs Kantini,Su 0.5 L,,ml,500,,manuel,,,1,haftalik,,,ÖRNEK,,manuel
+kampus_kantini__ayran_200_ml,hayır,istanbul,yemek,Çay ve soğuk içecek,Kampüs Kantini,Ayran 200 ml,,ml,200,,manuel,,,1,haftalik,,,ÖRNEK – şişe/bardak boyu sabit tutulmalı,,manuel
+kampus_simitcisi__simit,hayır,istanbul,yemek,Fırın/kahvaltı,Kampüs Önü Simitçi,Simit,,adet,1,,manuel,,,1,haftalik,,,ÖRNEK – sabit bir satış noktası seçilmeli,,manuel
+universite_yemekhanesi__ogrenci_tabldot,hayır,istanbul,yemek,Yemekhane,Üniversite Yemekhanesi,Öğrenci tabldot ücreti,,porsiyon,1,,manuel,,,0.5,aylik,,,ÖRNEK – üniversitenin duyurusundan,,manuel
+kyk__yemek_ucreti,hayır,istanbul,yemek,Yemekhane,KYK,Yurt yemek ücreti (öğrenci payı),,porsiyon,1,,manuel,,,0.5,aylik,,,ÖRNEK,,manuel
