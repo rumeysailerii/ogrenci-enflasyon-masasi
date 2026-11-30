@@ -158,7 +158,9 @@ def test_uctan_uca_veritabani(tmp_path):
                 durum="gecerli", raf_fiyati=fiyat, normal_fiyat=fiyat, indirimli=0, miktar=1,
                 birim="porsiyon", kayit_zamani="2026-12-01T12:00:00+03:00"))
     s = calistir(tmp_path)
-    son = {(r["seviye"], r["kod"]): r for r in s["satirlar"] if r["donem"] == "2026-W49"}
+    # yalnız İstanbul (2026-12-02: İzmir kırtasiye ürünleri de baz fiyatlı; "tüm iller" serisi farklı)
+    son = {(r["seviye"], r["kod"]): r for r in s["satirlar"]
+           if r["donem"] == "2026-W49" and r.get("il", "istanbul") == "istanbul"}
     beklenen = 100 * math.exp(math.log(1.1) / 2)
     assert son[("grup", "Burger")]["endeks"] == pytest.approx(beklenen, abs=1e-3)
     assert son[("grup", "Pizza")]["durum"] == "yerine_konan"

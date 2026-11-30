@@ -47,7 +47,4 @@ Tavuk göğüs,market_gida,yemek,1,TL/kg,
 Kahve (paket),market_gida,yemek,1,TL/kg,market kahvesi (kafe kahveleri 'Kahve' grubunda)
 Şampuan / diş macunu,kisisel_bakim,barinma,1,TL/adet,2026-12-02: sağlıktan barınmaya taşındı (sağlık kategorisi kaldırıldı)
 Deterjan / tuvalet kağıdı,kisisel_bakim,barinma,1,TL/adet,2026-12-02: sağlıktan barınmaya taşındı (sağlık kategorisi kaldırıldı)
-Defter,kirtasiye,kirtasiye,0.30,TL/adet,"2026-12-02 yeni; ör. A4 spiralli kareli defter 100 yaprak (grup ağırlıkları yer tutucu, anket bekleniyor)"
-Kalem,kirtasiye,kirtasiye,0.25,TL/adet,"tükenmez / kurşun kalem, tekli"
-Fotokopi / çıktı,kirtasiye,kirtasiye,0.30,TL/adet,"sayfa başı; kampüs fotokopicisi (manuel)"
-Dosya / klasör,kirtasiye,kirtasiye,0.15,TL/adet,"poşet dosya, telli dosya, klasör"
+Kırtasiye,kirtasiye,kirtasiye,1,TL/adet,"2026-12-02: kırtasiye ürünleri (defter, kalem, silgi, fotokopi…) tek grupta"

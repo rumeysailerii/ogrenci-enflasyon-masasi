@@ -211,7 +211,7 @@ def test_agirligi_sifir_olan_il_katilmaz():
 # ---------------------------------------------------------------------------
 def test_calistir_il_bazinda_kaydeder(proje):
     from enflasyon.endeks import calistir
-    for dosya in ("config/katalog/market.csv", "config/katalog/yeme_icme.csv"):
+    for dosya in ("config/katalog/market.csv", "config/katalog/yeme_icme.csv", "config/katalog/kirtasiye.csv"):
         _il_disi_satirlari_sil(proje, dosya)
     _satir_ekle(proje, "config/katalog/yeme_icme_manuel.csv",
                 [_burger("burger_x__ankara_1", "ankara"), _burger("burger_x__ankara_2", "ankara")])
