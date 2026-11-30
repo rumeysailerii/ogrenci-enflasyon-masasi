@@ -16,10 +16,10 @@ bilgisayarda çalışır; Vercel yalnızca siteyi yayımlar.
 
 1. <https://vercel.com> → GitHub hesabıyla giriş → **Add New… → Project**.
 2. `ogrenci-enflasyon-masasi` deposunu seçip **Import**.
-3. **Framework Preset: Other**. Root Directory, Build Command ve Output Directory'ye **dokunmayın**.
+3. Root Directory, Build Command ve Output Directory'ye **dokunmayın** (çerçeve ayarı `vercel.json`'da sabit: Other).
 4. **Environment Variables** bölümüne aşağıdaki 4 ayarı ekleyin (2. adım), sonra **Deploy**.
 
-Ayarlar `vercel.json` dosyasındadır: tek servis (FastAPI, giriş noktası `index.py`), sunucu Singapur'dadır
+Ayarlar `vercel.json` dosyasındadır: bütün adresler `api/index.py`'deki FastAPI uygulamasına gider, sunucu Singapur'dadır
 (`sin1`, Supabase projesiyle aynı bölge).
 
 ## 2. Ortam değişkenleri (Settings → Environment Variables)

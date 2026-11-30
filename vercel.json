@@ -1,18 +1,19 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["sin1"],
-  "services": {
-    "app": {
-      "root": ".",
-      "framework": "fastapi"
+  "framework": null,
+  "regions": [
+    "sin1"
+  ],
+  "functions": {
+    "api/index.py": {
+      "maxDuration": 60,
+      "includeFiles": "{config/**,enflasyon/**,web/**,manuel_giris/**,pano/ortak.py}"
     }
   },
   "rewrites": [
     {
       "source": "/(.*)",
-      "destination": {
-        "service": "app"
-      }
+      "destination": "/api/index"
     }
   ]
 }
