@@ -147,13 +147,15 @@ def test_filtre_kahve_otomatik_kabul_edilmez(ayar, katalog):
 
 def test_sayfa_gruplama(katalog):
     # Helvacı Ali'nin '#irmik-helvalari' adresi aynı sayfa sayılmalı
-    helva = {kaynak_kimligi(u) for uid, u in katalog.items() if uid.startswith("helvaci_ali__")}
+    helva = {kaynak_kimligi(u) for uid, u in katalog.items()
+             if uid.startswith("helvaci_ali__") and (u.get("il") or "istanbul") == "istanbul"}
     assert helva == {"trendyol_go__430662"}
     # Aktif sayfa sayısı: ilk katalogda 38; 2026-11-23'te İstanbul dışındaki 3 TGO
-    # şubesi pasif yapılıp yerine 2 İstanbul şubesi eklendi -> 37
+    # şubesi pasif yapılıp yerine 2 İstanbul şubesi eklendi -> 37 (yalnız İstanbul şubeleri;
+    # Ankara/İzmir şubeleri 2026-12-01'den itibaren aynı dosyaya eklendi)
     from enflasyon.katalog import aktif_mi
     kimlikler = {kaynak_kimligi(u) for u in katalog.values()
-                 if u["_dosya"].endswith("/yeme_icme.csv") and aktif_mi(u)}
+                 if u["_dosya"].endswith("/yeme_icme.csv") and aktif_mi(u) and (u.get("il") or "istanbul") == "istanbul"}
     assert len(kimlikler) == 37
 
 

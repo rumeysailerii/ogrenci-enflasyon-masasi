@@ -479,7 +479,7 @@ yormaz ve kişisel veri toplamaz.
 - [ ] TÜBİTAK BİLGEM'e **izin talebi** gönderilmesi.
 - [ ] **Kira**: kampüs/mahalle ağırlıklarının anketten girilmesi (şimdilik eşit), mahalle fiyatlarının okunacağı kaynağın kullanım koşullarının kontrolü ve ilk aylık değerler.
 - [ ] Ulaşım, barınma, dijital abonelik **manuel ürünlerinin** netleştirilip aktif yapılması.
-- [ ] **Sağlık** kategorisi için ürünler (şimdilik yalnız kişisel bakım/temizlik, geçici).
+- [ ] **Kırtasiye** kategorisi için ürünler (2026-12-02: Sağlık kaldırıldı, yerine Kırtasiye geldi; kişisel bakım/temizlik grupları Barınma'ya taşındı).
 - [ ] Yapay zekâ listesindeki ürün önerilerinin botla doğrulanması: Indomie Tavuk 70 g, Elidor 400 ml, Omo Express Fresh 1480 ml.
 - [ ] Little Caesars (h2dd) sayfasının kontrolü.
 - [ ] Haftalık zamanlamanın bir bilgisayara kurulması ve ekranın ekiple paylaşılması.

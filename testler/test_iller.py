@@ -34,6 +34,19 @@ def _satir_ekle(proje: Path, dosya: str, satirlar: list[dict]) -> None:
         w.writerows(eski + [{a: s.get(a, "") for a in alanlar} for s in satirlar])
 
 
+def _il_disi_satirlari_sil(proje: Path, dosya: str = "config/katalog/market.csv") -> None:
+    """Kopyadaki gerçek Ankara/İzmir satırlarını çıkarır: test yalnız kendi eklediği satırlara baksın
+    (2026-12-01'den itibaren gerçek katalogda Ankara/İzmir Migros ürünleri de var)."""
+    yol = proje / dosya
+    with yol.open(encoding="utf-8-sig", newline="") as f:
+        r = csv.DictReader(f)
+        alanlar, eski = list(r.fieldnames), list(r)
+    with yol.open("w", encoding="utf-8-sig", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=alanlar, lineterminator="\n")
+        w.writeheader()
+        w.writerows(s for s in eski if s.get("il") not in ("ankara", "izmir"))
+
+
 def _market(uid: str, il: str, magaza: str, aktif: str = "evet") -> dict:
     return {"urun_id": uid, "aktif": aktif, "il": il, "anket_kategorisi": "yemek", "grup": "Süt",
             "marka_isletme": magaza.upper(), "urun": "Pınar Süt 1 L", "birim_turu": "ml", "birim_miktar": "1000",
@@ -95,7 +108,20 @@ def test_il_bos_ya_da_bilinmiyorsa_hata(proje):
 
 def test_grup_ici_agirlik_toplami_her_ilde_ayri_kontrol_edilir(proje):
     # İstanbul'da 0,6 + 0,4 = 1 ✓; Ankara'da 0,6 + 0,4 = 1 ✓ (birlikte 2 olsa da hata yok)
-    satirlar = [{**_burger(f"x__{il}_{i}", il), "agirlik": w}
+    # Kopyadaki gerçek Ankara/İzmir Burger ürünlerini çıkar: toplamı yalnız testin satırları belirlesin
+    for yol in (proje / "config/katalog").glob("*.csv"):
+        with yol.open(encoding="utf-8-sig", newline="") as f:
+            r = csv.DictReader(f)
+            alanlar, eski = r.fieldnames, list(r)
+        if not alanlar or "grup" not in alanlar:
+            continue
+        kalan = [s for s in eski if not (s.get("grup") == "Burger" and s.get("il") in ("ankara", "izmir"))]
+        if len(kalan) != len(eski):
+            with yol.open("w", encoding="utf-8-sig", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=alanlar, lineterminator="\n")
+                w.writeheader()
+                w.writerows(kalan)
+    satirlar =[{**_burger(f"x__{il}_{i}", il), "agirlik": w}
                 for il in ("ankara", "izmir") for i, w in ((1, "0.6"), (2, "0.4"))]
     _satir_ekle(proje, "config/katalog/yeme_icme_manuel.csv", satirlar)
     assert not [b for b in kontrol_et(proje, sessiz=True) if b.seviye == "HATA" and "Burger" in str(b)]
@@ -110,6 +136,7 @@ def test_grup_ici_agirlik_toplami_her_ilde_ayri_kontrol_edilir(proje):
 # ---------------------------------------------------------------------------
 def test_market_agirliklari_il_bazinda(proje):
     from enflasyon.agirliklar import kapsama_orani, urun_agirliklari
+    _il_disi_satirlari_sil(proje)
     ist_once = urun_agirliklari(proje, "istanbul")
     # Ankara'da ŞOK'ta iki süt: ŞOK'un payı (%25) ikiye bölünür; İstanbul etkilenmez
     _satir_ekle(proje, "config/katalog/market.csv",
@@ -184,6 +211,8 @@ def test_agirligi_sifir_olan_il_katilmaz():
 # ---------------------------------------------------------------------------
 def test_calistir_il_bazinda_kaydeder(proje):
     from enflasyon.endeks import calistir
+    for dosya in ("config/katalog/market.csv", "config/katalog/yeme_icme.csv"):
+        _il_disi_satirlari_sil(proje, dosya)
     _satir_ekle(proje, "config/katalog/yeme_icme_manuel.csv",
                 [_burger("burger_x__ankara_1", "ankara"), _burger("burger_x__ankara_2", "ankara")])
     ayar = ayarlari_oku(proje)

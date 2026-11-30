@@ -45,5 +45,5 @@ Sebze (domates / patates / soğan),market_gida,yemek,1,TL/kg,
 Tavuk göğüs,market_gida,yemek,1,TL/kg,
 Çay (paket),market_gida,yemek,1,TL/kg,market çayı (kantin çayı ayrı grupta)
 Kahve (paket),market_gida,yemek,1,TL/kg,market kahvesi (kafe kahveleri 'Kahve' grubunda)
-Şampuan / diş macunu,kisisel_bakim,saglik,1,TL/adet,anket kategorisi GEÇİCİ: sağlık
-Deterjan / tuvalet kağıdı,kisisel_bakim,saglik,1,TL/adet,anket kategorisi GEÇİCİ: sağlık (barınma da olabilir)
+Şampuan / diş macunu,kisisel_bakim,barinma,1,TL/adet,2026-12-02: sağlıktan barınmaya taşındı (sağlık kategorisi kaldırıldı)
+Deterjan / tuvalet kağıdı,kisisel_bakim,barinma,1,TL/adet,2026-12-02: sağlıktan barınmaya taşındı (sağlık kategorisi kaldırıldı)

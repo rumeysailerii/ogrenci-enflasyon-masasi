@@ -12,7 +12,8 @@ import pandas as pd
 # Kategori renkleri SABİT sırada (filtre değişse de bir kategorinin rengi değişmez).
 # Doğrulanmış kategorik palet (renk körlüğüne uygun sıra); 1. renk genel endeks.
 SERI_ADLARI = {"GENEL": "Genel", "yemek": "Yemek", "barinma": "Barınma", "ulasim": "Ulaşım",
-               "sosyal_yasam": "Sosyal yaşam", "saglik": "Sağlık"}
+               "sosyal_yasam": "Sosyal yaşam", "kirtasiye": "Kırtasiye",
+               "saglik": "Sağlık (2026-12-02 öncesi)"}
 SERI_RENKLERI = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#6250d6"]
 DURUM_ADLARI = {"baz": "baz", "hesaplandi": "kendi verisiyle", "yerine_konan": "kardeşlerinden yürütüldü",
                 "yeni": "yeni katıldı"}
@@ -22,7 +23,8 @@ ALT_KATEGORI_ADLARI = {"disarida_yeme_icme": "Dışarıda yeme-içme", "market_g
                        "sehir_ici": "Şehir içi ulaşım", "sehirlerarasi": "Şehirlerarası ulaşım",
                        "yurt": "Yurt", "kira": "Kira", "enerji": "Enerji",
                        "egitim_kirtasiye": "Eğitim / kırtasiye", "dijital_abonelik": "Dijital abonelik",
-                       "kultur_eglence": "Kültür / eğlence", "kisisel_bakim": "Kişisel bakım / temizlik"}
+                       "kultur_eglence": "Kültür / eğlence", "kisisel_bakim": "Kişisel bakım / temizlik",
+                       "kirtasiye": "Kırtasiye"}
 
 
 # İllerin grafik renkleri (sabit sıra; tüm iller serisi koyu gri)

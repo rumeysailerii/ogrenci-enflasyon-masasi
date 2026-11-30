@@ -619,7 +619,7 @@ _SIKLIK_ADLARI = {"haftalık": "haftalik", "haftalik": "haftalik", "aylık": "ay
 # Ürünün yazılacağı katalog dosyası (sitede eklenince yalnız bilgi amaçlıdır)
 _KATEGORI_DOSYASI = {"yemek": "config/katalog/yeme_icme_manuel.csv", "barinma": "config/katalog/barinma.csv",
                      "ulasim": "config/katalog/ulasim.csv", "sosyal_yasam": "config/katalog/egitim_dijital_sosyal.csv",
-                     "saglik": "config/katalog/market.csv"}
+                     "kirtasiye": "config/katalog/kirtasiye.csv"}
 
 
 def _il_kodu(ayar: dict, deger: str) -> str:

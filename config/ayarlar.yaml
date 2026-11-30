@@ -27,6 +27,7 @@ katalog_dosyalari:
   - config/katalog/ulasim.csv
   - config/katalog/barinma.csv
   - config/katalog/egitim_dijital_sosyal.csv
+  - config/katalog/kirtasiye.csv
 
 gruplar_dosyasi: config/gruplar.csv
 # Market ürünlerinde hangi marketin ne kadar ağırlık aldığı (Kural 3). Yönetim ekranından düzenlenebilir.
@@ -51,10 +52,11 @@ iller:
 # ---------------------------------------------------------------------
 # 1) Anket kategorileri: Anketten gelecek harcama payları. Toplamı 1 olmalı.
 #    Şimdilik YER TUTUCU değerler — anket sonuçları gelince güncellenecek.
-#    Sağlık için henüz ürün yok; ürünü olmayan kategori hesaplanmaz ve
-#    ağırlığı diğerlerine oransal dağıtılır (README'de yazılacak).
+#    Ürünü olmayan kategori hesaplanmaz ve ağırlığı diğerlerine oransal
+#    dağıtılır. 2026-12-02: "Sağlık" kaldırıldı, yerine "Kırtasiye" geldi
+#    (sağlığın %5'i kırtasiyeye; şampuan/deterjan grupları barınmaya taşındı).
 anket_kategorisi_agirliklari:
-  saglik: 0.05
+  kirtasiye: 0.05
   ulasim: 0.15
   barinma: 0.35
   yemek: 0.35
@@ -69,16 +71,16 @@ alt_kategori_agirliklari:
   ulasim:
     sehir_ici: 0.80
     sehirlerarasi: 0.20
-  barinma:
-    yurt: 0.40
-    kira: 0.45
-    enerji: 0.15
-  sosyal_yasam:
-    egitim_kirtasiye: 0.25
-    dijital_abonelik: 0.35
-    kultur_eglence: 0.40
-  saglik:
-    kisisel_bakim: 1.00
+  barinma:                       # 2026-12-02: kisisel_bakim (şampuan, deterjan) sağlıktan taşındı
+    yurt: 0.38
+    kira: 0.42
+    enerji: 0.12
+    kisisel_bakim: 0.08
+  sosyal_yasam:                  # 2026-12-02: egitim_kirtasiye ayrı ana kategori oldu (kirtasiye)
+    dijital_abonelik: 0.47
+    kultur_eglence: 0.53
+  kirtasiye:
+    kirtasiye: 1.00
 
 # (Grupların alt kategori içindeki ağırlığı config/gruplar.csv'de,
 #  ürünlerin / mağazaların grup içindeki ağırlığı katalogdaki 'agirlik'

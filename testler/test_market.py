@@ -12,7 +12,7 @@ import pytest
 from enflasyon.eslestirme import Eslestirici
 from enflasyon.katalog import ayarlari_oku, urunleri_oku
 from enflasyon.kaynaklar import adaptorleri_bul, migros, sok
-from enflasyon.kaynaklar.temel import MenuOgesi, SayfaDurumu
+from enflasyon.kaynaklar.temel import MenuOgesi, Sayfa, SayfaDurumu
 
 PROJE = Path(__file__).resolve().parent.parent
 VERI = PROJE / "testler/veri"
@@ -87,3 +87,72 @@ def test_kucuk_paket_yakalanir(ayar, katalog):
                     aciklama="Net Miktar: 450", site_urun_kodu="05030356")
     r = Eslestirici(ayar).eslestir(katalog["migros__filiz_spagetti_500_g"], [oge])
     assert r.durum == "urun_degisti"
+
+
+def test_migros_magaza_numarasi():
+    assert migros.magaza_numarasi("https://www.migros.com.tr/pinar-sut-1-l-p-a7ffda?magaza=4214") == 4214
+    assert migros.magaza_numarasi("https://www.migros.com.tr/pinar-sut-1-l-p-a7ffda") is None
+    assert migros.urun_numarasi("https://www.migros.com.tr/pinar-sut-1-l-p-a7ffda?magaza=4214") == 0xa7ffda
+
+
+class _SahteYanit:
+    def __init__(self, kod, veri=None):
+        self.status_code, self._veri, self.text = kod, veri, ""
+
+    def json(self):
+        return self._veri
+
+
+def test_migros_magaza_oturumlari_karismaz(monkeypatch):
+    """Her mağaza kendi oturumunda seçilir; mağazasız ürün varsayılan oturumda kalır."""
+    secimler, istekler = [], []
+
+    class SahteOturum:
+        def __init__(self):
+            self.headers, self.magaza = {}, None
+
+        def post(self, url, json=None, **kw):
+            self.magaza = json["serviceAreaObjectId"]
+            secimler.append(self.magaza)
+            return _SahteYanit(204)
+
+        def get(self, url, **kw):
+            istekler.append(self.magaza)
+            return _SahteYanit(200, {"data": {"storeProductInfoDTO": {
+                "name": "Pınar Süt 1 L", "regularPrice": 4000, "salePrice": 4000, "status": "IN_SALE",
+                "storeId": self.magaza or 1}}})
+
+    monkeypatch.setattr(migros.requests, "Session", SahteOturum)
+    a = migros.MigrosAdapter({})
+    url = "https://www.migros.com.tr/pinar-sut-1-l-p-a7ffda"
+    s1 = a.sayfa_cek(Sayfa("migros__a", "migros", url + "?magaza=4214", None))
+    s2 = a.sayfa_cek(Sayfa("migros__b", "migros", url, None))
+    s3 = a.sayfa_cek(Sayfa("migros__c", "migros", url + "?magaza=4214", None))
+    assert secimler == [4214]                     # mağaza bir kez seçildi
+    assert istekler == [4214, None, 4214]         # İstanbul ürünü Ankara mağazasıyla karışmadı
+    assert s1.sayfa_bilgisi["magaza_id"] == 4214 and s1.sayfa_bilgisi["secilen_teslim_noktasi"] == 4214
+    assert s2.sayfa_bilgisi["magaza_id"] == 1 and "secilen_teslim_noktasi" not in s2.sayfa_bilgisi
+    assert s3.durum == SayfaDurumu.BASARILI
+
+
+def test_migros_magazada_yoksa_genel_fiyat_alinmaz(monkeypatch):
+    """Seçili mağazada ürün yoksa sayfa yedeğinin (mağazadan bağımsız) fiyatı kullanılmaz."""
+    sayfa_istendi = []
+
+    class SahteOturum:
+        def __init__(self):
+            self.headers = {}
+
+        def post(self, url, **kw):
+            return _SahteYanit(204)
+
+        def get(self, url, **kw):
+            if "/rest/products/screens/" in url:
+                return _SahteYanit(200, {"successful": False, "errorDetail": "Product not found"})
+            sayfa_istendi.append(url)
+            return _SahteYanit(200)
+
+    monkeypatch.setattr(migros.requests, "Session", SahteOturum)
+    s = migros.MigrosAdapter({}).sayfa_cek(
+        Sayfa("migros__a", "migros", "https://www.migros.com.tr/pinar-sut-1-l-p-a7ffda?magaza=4214", None))
+    assert s.durum == SayfaDurumu.SAYFA_YOK and "4214" in s.hata_mesaji and not sayfa_istendi

@@ -127,7 +127,7 @@ def test_excel_ile_urun_ekleme_veritabanina(site):
     assert sut["il"] == "ankara" and sut["anket_kategorisi"] == "yemek" and sut["magaza"] == "migros"
     assert sut["_veritabaninda"] == "1" and sut["cekim_sikligi"] == "haftalik"
     assert katalog["odtu_kantini__cay_ince_belli_ankara"]["baz_fiyat_tl"] == "12.50"
-    assert "pinar_sut_1_l_ankara" not in (PROJE / "config/katalog/market.csv").read_text(encoding="utf-8-sig")
+    assert "migros_kizilay__pinar_sut_1_l_ankara" not in (PROJE / "config/katalog/market.csv").read_text(encoding="utf-8-sig")
     # Aynı tablo yeniden: kimlikler zaten var -> hiçbiri eklenmez
     r = c.post("/yonetici/urunler/excel", files={"dosya": ("urunler.xlsx", _excel(URUN_TABLOSU), "x")})
     assert "Hiçbir ürün eklenmedi" in r.text and "Satır 1" in r.text and "Satır 2" in r.text
@@ -145,9 +145,12 @@ def test_hatali_satir_varsa_hicbiri_eklenmez(site):
     tablo = URUN_TABLOSU.copy()
     tablo.loc[1, "grup"] = "Olmayan grup"
     tablo.loc[0, "il"] = "Bursa"
+    onbellek_temizle()
+    once = {u["urun_id"] for u in urunleri_oku(PROJE, ayarlari_oku(PROJE))}
     r = c.post("/yonetici/urunler/excel", files={"dosya": ("u.xlsx", _excel(tablo), "x")})
     assert "Satır 1: Geçersiz il" in r.text and "Satır 2: &#39;Olmayan grup&#39; grubu tanımlı değil" in r.text
-    assert not any(u["urun_id"].endswith("_ankara") for u in urunleri_oku(PROJE, ayarlari_oku(PROJE)))
+    onbellek_temizle()
+    assert {u["urun_id"] for u in urunleri_oku(PROJE, ayarlari_oku(PROJE))} == once  # hiçbiri eklenmedi
 
 
 def test_urun_sablonu_geri_yuklenebilir(site):
@@ -218,6 +221,10 @@ def test_toplu_fiyat_hatali_satir_raporlanir(site):
 # --- Eksik veri ve yayımlama --------------------------------------------------------
 def test_eksik_veri_ve_yayimla(site):
     c = _giris(site)
+    # Gerçek katalogdaki öteki Ankara ürünleri de "bugün eklendi" sayılsın (canlıda ilk çekimde
+    # urunler tablosuna eklenme zamanıyla yazılırlar); test yalnız bu testin ürünlerine baksın.
+    ayar = ayarlari_oku(PROJE)
+    vt.katalogu_esitle(vt.proje_motoru(PROJE, ayar), urunleri_oku(PROJE, ayar))
     _ankara_urunleri(c)
     t = c.get("/yonetici/eksik?il=ankara&manuel=1").text
     assert "Pınar Süt 1 L" in t and "Bu hafta · " in t
@@ -233,7 +240,8 @@ def test_eksik_veri_ve_yayimla(site):
 
     from enflasyon.endeks import hafta_kodu
     gecen = hafta_kodu(date.today() - timedelta(weeks=1))
-    t = c.get(f"/yonetici/eksik?il=ankara&hafta={gecen}").text
+    # (grup süzgeci: gerçek katalogdaki öteki Ankara ürünleri bu testin konusu değil)
+    t = c.get(f"/yonetici/eksik?il=ankara&kategori=yemek&grup=Süt&hafta={gecen}").text
     assert "Pınar Süt 1 L" not in t and "eksik veri yok" in t
     assert "/ 2" not in t and "—</a>" in t  # o haftalarda izlenen ürün yok: hücreler "—"
     t = c.get("/yonetici/yayimla").text
@@ -248,9 +256,9 @@ def test_yemeksepeti_subesi_otomatik_cekime_girer(site):
     ve haftalık çekimin sayfa listesine girer."""
     from enflasyon.cekim import sayfalari_olustur
     c = _giris(site)
-    tablo = pd.DataFrame([["Ankara", "Burger King", "Benim İkilim", "Burger", "porsiyon", "1", "haftalık",
-                           "https://www.yemeksepeti.com/restaurant/zz9k/burger-king-zz9k", "Benim İkilim Menü"],
-                          ["Ankara", "Popeyes", "Tavuk Menü", "Tavuk", "porsiyon", "1", "haftalık",
+    tablo = pd.DataFrame([["Ankara", "Deneme Burger", "Benim İkilim", "Burger", "porsiyon", "1", "haftalık",
+                           "https://www.yemeksepeti.com/restaurant/zz9k/deneme-burger-zz9k", "Benim İkilim Menü"],
+                          ["Ankara", "Deneme Tavuk", "Tavuk Menü", "Tavuk", "porsiyon", "1", "haftalık",
                            "https://tgoyemek.com/restoranlar/987654", ""]],
                          columns=["il", "işletme / market", "ürün", "grup", "birim", "miktar", "sıklık", "bağlantı",
                                   "menü adı"])
@@ -258,7 +266,7 @@ def test_yemeksepeti_subesi_otomatik_cekime_girer(site):
     assert "2 ürün eklendi" in r.text, r.text[-1500:]
     onbellek_temizle()
     k = {u["urun_id"]: u for u in urunleri_oku(PROJE, ayarlari_oku(PROJE))}
-    bk, pp = k["burger_king__benim_ikilim_ankara"], k["popeyes__tavuk_menu_ankara"]
+    bk, pp = k["deneme_burger__benim_ikilim_ankara"], k["deneme_tavuk__tavuk_menu_ankara"]
     assert (bk["platform"], bk["sube_kodu"], bk["veri_girisi"], bk["menu_adi"]) == \
         ("yemeksepeti", "zz9k", "otomatik", "Benim İkilim Menü")
     assert (pp["platform"], pp["sube_kodu"], pp["menu_adi"]) == ("trendyol_go", "987654", "Tavuk Menü")
