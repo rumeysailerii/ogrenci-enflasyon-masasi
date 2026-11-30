@@ -72,10 +72,14 @@ def calistir(proje: Path, test: bool = False) -> dict:
 
     def endeks():
         endeks_sonucu.update(endeks_hesapla(proje, test_dahil=test))
-        genel = [r for r in endeks_sonucu["satirlar"] if r["seviye"] == "genel"]
+        # Her ilin ve tüm illerin son haftadaki genel endeksi
+        son_genel = {}
+        for r in endeks_sonucu["satirlar"]:
+            if r["seviye"] == "genel":
+                son_genel[r["il"]] = r
         return {"hesaplama_no": endeks_sonucu.get("hesaplama_id"),
-                "genel": genel[-1]["endeks"] if genel else None,
-                "haftalik_degisim": genel[-1]["haftalik_degisim_yuzde"] if genel else None}
+                "genel": {il: r["endeks"] for il, r in son_genel.items()},
+                "haftalik_degisim": {il: r["haftalik_degisim_yuzde"] for il, r in son_genel.items()}}
     adim("3. endeks", endeks)
 
     def eksik():

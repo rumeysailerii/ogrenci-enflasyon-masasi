@@ -29,8 +29,8 @@ from sqlalchemy import and_, func, insert, select, update
 
 from . import veritabani as vt
 from .birimler import BIRIM_DONUSUM, birim_fiyat, tl
-from .katalog import (ANKET_KATEGORILERI, BIRIM_TURLERI, EVET_HAYIR, SIKLIKLAR, aktif_mi,
-                      ayarlari_oku, katalog_oku, kontrol_et, urunleri_oku)
+from .katalog import (ANKET_KATEGORILERI, BIRIM_TURLERI, EVET_HAYIR, SIKLIKLAR, TUM_ILLER, aktif_mi,
+                      ayarlari_oku, iller, katalog_oku, kontrol_et, urunleri_oku)
 
 TOLERANS = Decimal("0.001")
 BELGE_UZANTILARI = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".pdf"}
@@ -461,8 +461,11 @@ def _slug(metin: str) -> str:
     return normalize(metin).replace(" ", "_")
 
 
-def urun_kimligi_oner(marka: str, urun: str) -> str:
-    return f"{_slug(marka)}__{_slug(urun)}"
+def urun_kimligi_oner(marka: str, urun: str, il: str | None = None) -> str:
+    """marka__urun; İstanbul dışındaki ürünlerde sonuna il eklenir (aynı zincirin aynı ürünü
+    Ankara'da da izlenince kimlikler çakışmasın): migros__sut_1_l_ankara."""
+    ek = f"_{il}" if il and il not in ("istanbul", TUM_ILLER) else ""
+    return f"{_slug(marka)}__{_slug(urun)}{ek}"
 
 
 def urun_ekle(proje: Path, katalog_dosyasi: str, satir: dict) -> str:
@@ -471,21 +474,24 @@ def urun_ekle(proje: Path, katalog_dosyasi: str, satir: dict) -> str:
     ayar = ayarlari_oku(proje)
     if katalog_dosyasi not in ayar["katalog_dosyalari"]:
         raise GirisHatasi(f"Bilinmeyen katalog dosyası: {katalog_dosyasi}")
-    for alan in ("marka_isletme", "urun", "anket_kategorisi", "grup", "birim_turu", "birim_miktar", "cekim_sikligi"):
+    for alan in ("marka_isletme", "urun", "il", "anket_kategorisi", "grup", "birim_turu", "birim_miktar",
+                 "cekim_sikligi"):
         if not str(satir.get(alan) or "").strip():
             raise GirisHatasi(f"'{alan}' alanı boş bırakılamaz.")
+    if satir["il"] not in [*iller(ayar), TUM_ILLER]:
+        raise GirisHatasi(f"Geçersiz il: {satir['il']}")
     if satir["anket_kategorisi"] not in ANKET_KATEGORILERI:
         raise GirisHatasi("Geçersiz anket kategorisi.")
     if satir["birim_turu"] not in BIRIM_TURLERI or satir["cekim_sikligi"] not in SIKLIKLAR:
         raise GirisHatasi("Geçersiz birim türü ya da çekim sıklığı.")
-    uid = satir.get("urun_id") or urun_kimligi_oner(satir["marka_isletme"], satir["urun"])
+    uid = satir.get("urun_id") or urun_kimligi_oner(satir["marka_isletme"], satir["urun"], satir["il"])
     if not re.fullmatch(r"[a-z0-9_]+__[a-z0-9_]+", uid):
         raise GirisHatasi(f"Ürün kimliği biçimi hatalı: {uid}")
     if any(u["urun_id"] == uid for u in urunleri_oku(proje, ayar)):
         raise GirisHatasi(f"'{uid}' kimliği zaten var. Ürün adını ya da kimliği farklılaştırın.")
     yol = proje / katalog_dosyasi
     alanlar, tum = _dosya_oku(yol)
-    for ek in ("site_urun_kodu", "veri_girisi"):
+    for ek in ("il", "site_urun_kodu", "veri_girisi"):
         if ek not in alanlar:
             alanlar.append(ek)
     yeni = {a: "" for a in alanlar}

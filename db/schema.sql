@@ -182,6 +182,7 @@ CREATE TABLE uyarilar (
 -- ---------------------------------------------------------------------
 CREATE TABLE endeks_degerleri (
     hesaplama_id   INTEGER NOT NULL,    -- aynı anda hesaplanan bir set
+    il             TEXT NOT NULL,       -- istanbul | ankara | izmir | tum (= illerin birlikte serisi)
     seviye         TEXT NOT NULL,       -- urun | grup | alt_kategori | anket_kategorisi | genel
     kod            TEXT NOT NULL,       -- ör. 'Kahve', 'yemek', 'GENEL'
     donem          TEXT NOT NULL,
@@ -191,5 +192,5 @@ CREATE TABLE endeks_degerleri (
     hesaplama_zamani TEXT NOT NULL,
     yontem_surumu  TEXT,
     durum          TEXT,                -- baz | hesaplandi | yerine_konan | yeni
-    PRIMARY KEY (hesaplama_id, seviye, kod, donem)
+    PRIMARY KEY (hesaplama_id, il, seviye, kod, donem)
 );

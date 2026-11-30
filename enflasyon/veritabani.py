@@ -157,6 +157,9 @@ uyarilar = Table(
 endeks_degerleri = Table(
     "endeks_degerleri", meta,
     Column("hesaplama_id", Integer, primary_key=True, autoincrement=False),
+    # il: istanbul | ankara | izmir | tum (= illerin birlikte serisi). İl ayrımından önceki
+    # hesaplamalar (yöntem v1) yalnız İstanbul verisiyle yapıldığı için 'istanbul' sayılır.
+    Column("il", Text, primary_key=True),
     Column("seviye", Text, primary_key=True),
     Column("kod", Text, primary_key=True),
     Column("donem", Text, primary_key=True),
@@ -183,6 +186,39 @@ belgeler = Table(
     Column("boyut", Integer, nullable=False),
     Column("kayit_zamani", Text, nullable=False),
 )
+
+ESKI_HESAPLAMA_ILI = "istanbul"
+
+
+def _endeks_il_gecisi(motor: Engine) -> None:
+    """İl ayrımından ÖNCE oluşturulmuş endeks_degerleri tablosuna 'il' sütununu ekler ve
+    birincil anahtara katar (aynı hesaplamada her il ayrı satırdır). Eski satırlar
+    'istanbul' olur. Bir kez çalışır; sütun varsa hiçbir şey yapmaz. Veri silinmez."""
+    from sqlalchemy import inspect, text
+    denetci = inspect(motor)
+    if not denetci.has_table("endeks_degerleri"):
+        return
+    eski_sutunlar = [c["name"] for c in denetci.get_columns("endeks_degerleri")]
+    if "il" in eski_sutunlar:
+        return
+    anahtar = "hesaplama_id, il, seviye, kod, donem"
+    with motor.begin() as bag:
+        if motor.dialect.name == "postgresql":
+            pk = denetci.get_pk_constraint("endeks_degerleri").get("name") or "endeks_degerleri_pkey"
+            bag.execute(text(f"ALTER TABLE endeks_degerleri ADD COLUMN il TEXT NOT NULL DEFAULT '{ESKI_HESAPLAMA_ILI}'"))
+            bag.execute(text("ALTER TABLE endeks_degerleri ALTER COLUMN il DROP DEFAULT"))
+            bag.execute(text(f'ALTER TABLE endeks_degerleri DROP CONSTRAINT "{pk}"'))
+            bag.execute(text(f"ALTER TABLE endeks_degerleri ADD PRIMARY KEY ({anahtar})"))
+        else:
+            # SQLite birincil anahtarı değiştirmeye izin vermez: tablo yeniden kurulup veri kopyalanır
+            bag.execute(text("ALTER TABLE endeks_degerleri RENAME TO endeks_degerleri_il_oncesi"))
+            endeks_degerleri.create(bag)
+            ortak = [c for c in eski_sutunlar if c in endeks_degerleri.c]
+            liste = ", ".join(f'"{c}"' for c in ortak)
+            bag.execute(text(f'INSERT INTO endeks_degerleri ({liste}, il) '
+                             f"SELECT {liste}, '{ESKI_HESAPLAMA_ILI}' FROM endeks_degerleri_il_oncesi"))
+            bag.execute(text("DROP TABLE endeks_degerleri_il_oncesi"))
+
 
 def _eksik_sutunlari_ekle(motor: Engine) -> None:
     """Kod güncellenip tabloya yeni sütun eklendiğinde ESKİ veritabanına da ekler
@@ -269,6 +305,7 @@ def baglan(adres: str) -> Engine:
         secenek = {"pool_pre_ping": True, "connect_args": {"prepare_threshold": None}}
     motor = create_engine(adres, **secenek)
     meta.create_all(motor)  # tablolar yoksa oluşturur, varsa dokunmaz
+    _endeks_il_gecisi(motor)
     _eksik_sutunlari_ekle(motor)
     if postgres:
         _satir_guvenligi_ac(motor)

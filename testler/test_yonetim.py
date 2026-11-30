@@ -179,20 +179,27 @@ def test_kategori_agirliklari_yorumlar_korunur(proje):
 
 
 def test_urun_ekle_ve_geri_alma(proje):
-    uid = y.urun_ekle(proje, "config/katalog/yeme_icme_manuel.csv", {
-        "marka_isletme": "Kampüs Simitçisi", "urun": "Susamlı Simit", "anket_kategorisi": "yemek",
-        "grup": "Fırın/kahvaltı", "birim_turu": "adet", "birim_miktar": "1", "cekim_sikligi": "haftalik"})
+    simit = {"marka_isletme": "Kampüs Simitçisi", "urun": "Susamlı Simit", "il": "istanbul",
+             "anket_kategorisi": "yemek", "grup": "Fırın/kahvaltı", "birim_turu": "adet", "birim_miktar": "1",
+             "cekim_sikligi": "haftalik"}
+    uid = y.urun_ekle(proje, "config/katalog/yeme_icme_manuel.csv", simit)
     assert uid == "kampus_simitcisi__susamli_simit"
     assert any(u["urun_id"] == uid for u in y.manuel_girilecek_urunler(proje))
     with pytest.raises(y.GirisHatasi, match="zaten var"):
-        y.urun_ekle(proje, "config/katalog/yeme_icme_manuel.csv", {
-            "marka_isletme": "Kampüs Simitçisi", "urun": "Susamlı Simit", "anket_kategorisi": "yemek",
-            "grup": "Fırın/kahvaltı", "birim_turu": "adet", "birim_miktar": "1", "cekim_sikligi": "haftalik"})
+        y.urun_ekle(proje, "config/katalog/yeme_icme_manuel.csv", simit)
+    # Aynı ürün Ankara'da: kimliğin sonuna il eklenir, çakışmaz; katalogda ili ankara
+    uid_ank = y.urun_ekle(proje, "config/katalog/yeme_icme_manuel.csv", {**simit, "il": "ankara"})
+    assert uid_ank == "kampus_simitcisi__susamli_simit_ankara"
+    assert {u["urun_id"]: u["il"] for u in urunleri_oku(proje, ayarlari_oku(proje))}[uid_ank] == "ankara"
+    with pytest.raises(y.GirisHatasi, match="il"):
+        y.urun_ekle(proje, "config/katalog/yeme_icme_manuel.csv", {**simit, "il": "", "urun": "Simit 2"})
+    with pytest.raises(y.GirisHatasi, match="Geçersiz il"):
+        y.urun_ekle(proje, "config/katalog/yeme_icme_manuel.csv", {**simit, "il": "bursa", "urun": "Simit 3"})
     # gruplar.csv'de olmayan grup -> katalog kontrolü hata verir, dosya eski haline döner
     with pytest.raises(y.GirisHatasi, match="kontrolü hata"):
         y.urun_ekle(proje, "config/katalog/yeme_icme_manuel.csv", {
-            "marka_isletme": "X", "urun": "Y", "anket_kategorisi": "yemek", "grup": "Olmayan Grup",
-            "birim_turu": "adet", "birim_miktar": "1", "cekim_sikligi": "haftalik"})
+            "marka_isletme": "X", "urun": "Y", "il": "istanbul", "anket_kategorisi": "yemek",
+            "grup": "Olmayan Grup", "birim_turu": "adet", "birim_miktar": "1", "cekim_sikligi": "haftalik"})
     assert not any(u["urun_id"] == "x__y" for u in urunleri_oku(proje, ayarlari_oku(proje)))
 
 

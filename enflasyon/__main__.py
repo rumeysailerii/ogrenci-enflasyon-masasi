@@ -156,14 +156,18 @@ def main(argv: list[str] | None = None) -> int:
                      kaydet=not a.kaydetme)
         print(f"Yöntem: {s['surum']}   Haftalar: {s['haftalar'][0]} – {s['haftalar'][-1]}")
         son = s["haftalar"][-1]
-        print(f"\n{'düzey':18} {'kod':28} {'endeks':>9} {'haftalık %':>11}  durum")
-        for r in s["satirlar"]:
-            if r["donem"] == son and r["seviye"] in ("genel", "anket_kategorisi", "alt_kategori"):
-                hd = r["haftalik_degisim_yuzde"]
-                print(f"{r['seviye']:18} {r['kod']:28} {r['endeks']:9.2f} {'' if hd is None else f'{hd:+.2f}':>11}  {r['durum']}")
-        gruplar = [r for r in s["satirlar"] if r["donem"] == son and r["seviye"] == "grup"]
-        print(f"\n{len(gruplar)} grup hesaplandı; durumlar:",
-              {d: sum(1 for r in gruplar if r["durum"] == d) for d in sorted({r['durum'] for r in gruplar})})
+        from .katalog import ayarlari_oku, il_adi
+        ayar = ayarlari_oku(PROJE)
+        for il in dict.fromkeys(r["il"] for r in s["satirlar"]):
+            print(f"\n=== {il_adi(ayar, il)} ===")
+            print(f"{'düzey':18} {'kod':28} {'endeks':>9} {'haftalık %':>11}  durum")
+            for r in s["satirlar"]:
+                if r["il"] == il and r["donem"] == son and r["seviye"] in ("genel", "anket_kategorisi", "alt_kategori"):
+                    hd = r["haftalik_degisim_yuzde"]
+                    print(f"{r['seviye']:18} {r['kod']:28} {r['endeks']:9.2f} {'' if hd is None else f'{hd:+.2f}':>11}  {r['durum']}")
+            gruplar = [r for r in s["satirlar"] if r["il"] == il and r["donem"] == son and r["seviye"] == "grup"]
+            print(f"{len(gruplar)} grup hesaplandı; durumlar:",
+                  {d: sum(1 for r in gruplar if r["durum"] == d) for d in sorted({r['durum'] for r in gruplar})})
         for u in s["uyarilar"]:
             print("UYARI:", u)
         if "hesaplama_id" in s:

@@ -20,7 +20,7 @@ from sqlalchemy import select
 
 from . import veritabani as vt
 from .endeks import calistir, grup_ortalama_fiyatlari, hafta_kodu
-from .katalog import ayarlari_oku, urunleri_oku
+from .katalog import ayarlari_oku, il_adi, urun_ili, urunleri_oku
 from .raporlar import eksik_veri_raporu
 
 
@@ -35,11 +35,11 @@ def ham_fiyatlar(proje: Path) -> pd.DataFrame:
             .order_by(g.c.gozlem_id)).mappings().all())
     if df.empty:
         return df
-    katalog = pd.DataFrame([{k_: u.get(k_) for k_ in ("urun_id", "anket_kategorisi", "grup", "marka_isletme",
-                                                     "urun", "platform", "magaza")}
+    katalog = pd.DataFrame([{**{k_: u.get(k_) for k_ in ("urun_id", "anket_kategorisi", "grup", "marka_isletme",
+                                                        "urun", "platform", "magaza")}, "il": urun_ili(u)}
                             for u in urunleri_oku(proje, ayar)])
     df = df.merge(katalog, on="urun_id", how="left")
-    ilk = ["gozlem_id", "gozlem_tarihi", "donem", "anket_kategorisi", "grup", "marka_isletme", "urun",
+    ilk = ["gozlem_id", "gozlem_tarihi", "donem", "il", "anket_kategorisi", "grup", "marka_isletme", "urun",
            "urun_id", "platform", "magaza", "veri_kaynagi", "calisma_turu", "durum", "raf_fiyati",
            "normal_fiyat", "indirimli", "miktar", "birim", "birim_fiyat", "birim_fiyat_birimi"]
     return df[[c_ for c_ in ilk if c_ in df.columns] + [c_ for c_ in df.columns if c_ not in ilk]]
@@ -63,14 +63,16 @@ def excel_olustur(proje: Path, sonuc: dict | None = None, hedef: Path | None = N
     son = haftalar[-1] if haftalar else hafta_kodu(date.today())
     haftalik = pd.DataFrame(sonuc["satirlar"])
     aylik = pd.DataFrame(sonuc["aylik"])
-    grup_fiyat = pd.DataFrame(grup_ortalama_fiyatlari(proje, sonuc["kok"], sonuc["seriler"],
+    grup_fiyat = pd.DataFrame(grup_ortalama_fiyatlari(proje, sonuc["koklar"], sonuc["seriler"],
                                                        sonuc["urunler"], haftalar))
     ozet_bilgi = pd.DataFrame([
         ("Hesaplama no", sonuc.get("hesaplama_id", "kaydedilmemiş (yalnız görüntüleme)")),
         ("Yöntem sürümü", sonuc["surum"]),
         ("Oluşturma zamanı", vt.simdi()),
         ("Haftalar", f"{haftalar[0]} – {son}" if haftalar else "-"),
-        ("Not", "Yöntem: docs/YONTEM.md. Test çekimleri yayımlanan endekse girmez."),
+        ("İller", ", ".join(il_adi(ayar, il) for il in sonuc["koklar"]) or "-"),
+        ("il = tum", "Tüm iller birlikte: illerin endekslerinin il ağırlıklarıyla zincirleme ortalaması"),
+        ("Not", "Yöntem: docs/YONTEM.md. Test çekimleri yayımlanan endekse girmez. Her tabloda 'il' sütunu var."),
     ], columns=["Bilgi", "Değer"])
     son_hafta = haftalik[(haftalik["donem"] == son) & haftalik["seviye"].isin(
         ["genel", "anket_kategorisi", "alt_kategori"])] if not haftalik.empty else haftalik

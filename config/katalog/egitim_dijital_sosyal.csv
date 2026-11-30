@@ -1,4 +1,4 @@
-urun_id,aktif,anket_kategorisi,grup,marka_isletme,urun,menu_adi,birim_turu,birim_miktar,sicaklik,platform,sube_kodu,kaynak_url,agirlik,cekim_sikligi,baz_fiyat_tl,baz_tarih,not,site_urun_kodu,veri_girisi
-spotify__premium_ogrenci,hayır,sosyal_yasam,Dijital abonelik,Spotify,Premium Öğrenci (aylık),,adet,1,,manuel,,,0.4,aylik,,,ÖRNEK – resmi fiyat sayfasından otomatik çekilebilir (Adım 3'te bakılacak),,manuel
-netflix__temel_plan,hayır,sosyal_yasam,Dijital abonelik,Netflix,Temel plan (aylık),,adet,1,,manuel,,,0.3,aylik,,,ÖRNEK – Netflix'te öğrenci fiyatı yok; en ucuz plan,,manuel
-youtube__premium_ogrenci,hayır,sosyal_yasam,Dijital abonelik,YouTube,Premium Öğrenci (aylık),,adet,1,,manuel,,,0.3,aylik,,,ÖRNEK,,manuel
+urun_id,aktif,il,anket_kategorisi,grup,marka_isletme,urun,menu_adi,birim_turu,birim_miktar,sicaklik,platform,sube_kodu,kaynak_url,agirlik,cekim_sikligi,baz_fiyat_tl,baz_tarih,not,site_urun_kodu,veri_girisi
+spotify__premium_ogrenci,hayır,tum,sosyal_yasam,Dijital abonelik,Spotify,Premium Öğrenci (aylık),,adet,1,,manuel,,,0.4,aylik,,,ÖRNEK – resmi fiyat sayfasından otomatik çekilebilir (Adım 3'te bakılacak),,manuel
+netflix__temel_plan,hayır,tum,sosyal_yasam,Dijital abonelik,Netflix,Temel plan (aylık),,adet,1,,manuel,,,0.3,aylik,,,ÖRNEK – Netflix'te öğrenci fiyatı yok; en ucuz plan,,manuel
+youtube__premium_ogrenci,hayır,tum,sosyal_yasam,Dijital abonelik,YouTube,Premium Öğrenci (aylık),,adet,1,,manuel,,,0.3,aylik,,,ÖRNEK,,manuel

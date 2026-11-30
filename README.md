@@ -8,6 +8,8 @@ endeksi** hesaplayan yazılım.
   ile market ürünleri (Migros, ŞOK) **otomatik** çekilir.
 - Otomatik çekilemeyenler (BİM, A101, CarrefourSA, kantin, KYK, İstanbulkart,
   tarifeler…) ekip tarafından **yönetim ekranından** girilir.
+- Endeks **İstanbul, Ankara ve İzmir için ayrı ayrı** hesaplanır; ayrıca illerin
+  birlikte serisi yayımlanır. Ekrandaki her sayfada il seçilebilir.
 - Endeks yöntemi, kamuya açıklanabilecek biçimde [docs/YONTEM.md](docs/YONTEM.md)
   dosyasında anlatılır.
 
@@ -34,7 +36,7 @@ endeksi** hesaplayan yazılım.
 ```
 enflasyon_masasi/
 ├── config/                 ← EKİBİN DÜZENLEDİĞİ dosyalar (yönetim ekranından da düzenlenir)
-│   ├── ayarlar.yaml        genel ayarlar, kategori ağırlıkları, endeks ve çekim ayarları
+│   ├── ayarlar.yaml        genel ayarlar, iller ve il ağırlıkları, kategori ağırlıkları, endeks ve çekim ayarları
 │   ├── gruplar.csv         ürün grupları → alt kategori → anket kategorisi, grup ağırlıkları
 │   ├── magaza_agirliklari.csv   market gruplarında BİM/A101/ŞOK/Migros/CarrefourSA payları
 │   └── katalog/            izlenen ürünler (her satır sabit tanımlı tek bir ürün)
@@ -323,6 +325,13 @@ kontrolü hata verirse değişiklik geri alınır.
 1. **🔍 Onay bekleyenler** sayfasındaki eşleşmeleri kontrol edip onaylayın.
 2. Gerekirse **📤 Hesapla ve dışa aktar → Endeksi hesapla ve kaydet**.
 
+**İller:** Katalogdaki her ürünün `il` sütunu doldurulmalıdır: `istanbul`, `ankara`,
+`izmir` ya da her ilde aynı fiyatla satılan ürünler (Spotify, Netflix …) için `tum`.
+Boş bırakılırsa `kontrol` hata verir. Aynı zincirin aynı ürünü başka ilde de izlenecekse
+ayrı satır (ayrı `urun_id`, ör. `migros__pinar_sut_1_l_ankara`) açılır; ekrandan eklenen
+ürünlerde kimliğin sonuna il kendiliğinden eklenir. "Tüm iller" serisindeki il payları
+`ayarlar.yaml → iller` altındadır (şimdilik eşit, yer tutucu).
+
 **Ürün listesi değişince:** Ürünler **silinmez, pasif yapılır** (geçmişi korunur).
 Şube ya da marka değiştiyse eski satır pasif yapılır, yeni ürün yeni bir kimlikle
 eklenir (bkz. YONTEM.md bölüm 4).
@@ -414,10 +423,13 @@ Ayrıntı ve gerekçeler: **[docs/YONTEM.md](docs/YONTEM.md)**. Kod: `enflasyon/
    endekste yapay sıçrama olmaz.
 7. **Ürün değişikliği:** gramaj/boy değişirse fiyat değişimi sayılmaz;
    ürün yeni kimlikle izlenir (küçülen paket = birim fiyat artışı olarak yakalanır).
-8. **Çıktılar:** haftalık endeks ve değişim; aylık ortalama endeks ile aylık ve
+8. **İller:** Yukarıdaki hesap her il için ayrı yapılır; "tüm iller" serisi illerin
+   endekslerinin il ağırlıklarıyla zincirleme ortalamasıdır (sonradan katılan il sıçrama
+   yaratmaz). Ayrıntı: YONTEM.md bölüm 6.7.
+9. **Çıktılar:** haftalık endeks ve değişim; aylık ortalama endeks ile aylık ve
    yıllık değişim; grup ortalama birim fiyatları. **Yan seri:** liste
    (indirimsiz) fiyatlarla aynı endeks.
-9. **Kayıt:** her hesaplama numaralanarak saklanır (`endeks_degerleri`);
+10. **Kayıt:** her hesaplama (her il ayrı satır, `il` sütunu) numaralanarak saklanır (`endeks_degerleri`);
    yayımlanan rakam sonradan geri bulunabilir. Geç gelen veriyle (ör. kira)
    sonraki hesaplamada önceki haftalar düzeltilebilir; yayımlanan rakam için
    hesaplama numarası belirtilmelidir.
@@ -457,6 +469,8 @@ yormaz ve kişisel veri toplamaz.
 
 ## 12. Açık işler
 
+- [ ] **Ankara ve İzmir** için ürünlerin (restoran şubeleri, market, kampüs çevresi kira mahalleleri,
+  Ankarakart / İzmirim Kart) kataloğa eklenmesi ve il ağırlıklarının belirlenmesi.
 - [ ] Anket sonuçlarıyla **kategori ağırlıkları** ve market payları (şu anki değerler geçici).
 - [ ] TÜBİTAK BİLGEM'e **izin talebi** gönderilmesi.
 - [ ] **Kira**: kampüs/mahalle ağırlıklarının anketten girilmesi (şimdilik eşit), mahalle fiyatlarının okunacağı kaynağın kullanım koşullarının kontrolü ve ilk aylık değerler.

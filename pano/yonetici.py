@@ -14,13 +14,27 @@ import pandas as pd
 import streamlit as st
 
 from enflasyon import yonetim as y
-from enflasyon.katalog import aktif_mi, ayarlari_oku, kontrol_et, urunleri_oku
+from enflasyon.katalog import (TUM_ILLER, aktif_mi, ayarlari_oku, il_adi, ilde_mi, iller, kontrol_et,
+                               urun_ili, urunleri_oku)
 
 PROJE = Path(__file__).resolve().parent.parent
 
 
+def _il_adi(il: str) -> str:
+    return il_adi(ayarlari_oku(PROJE), il)
+
+
 def _etiket(u: dict) -> str:
-    return f"{u['marka_isletme']} – {u['urun']}  ({u['birim_miktar']} {u['birim_turu']}, {u['platform']})"
+    return (f"[{_il_adi(urun_ili(u))}] {u['marka_isletme']} – {u['urun']}  "
+            f"({u['birim_miktar']} {u['birim_turu']}, {u['platform']})")
+
+
+def _il_secici(key: str, tum_dahil: bool = True, etiket: str = "İl") -> str:
+    """Yönetici sayfalarının il seçicisi. 'tum': sonuç sayfalarında illerin birlikte serisi,
+    ürün listelerinde bütün iller."""
+    secenekler = ([TUM_ILLER] if tum_dahil else []) + list(iller(ayarlari_oku(PROJE)))
+    secili = st.segmented_control(etiket, secenekler, format_func=_il_adi, default=secenekler[0], key=key)
+    return secili or secenekler[0]
 
 
 def _hata_goster(e: Exception) -> None:
@@ -70,7 +84,8 @@ def sayfa_manuel():
     tek, toplu, son = st.tabs(["Tek giriş", "CSV ile toplu giriş", "Son girişler"])
 
     with tek:
-        urunler = y.manuel_girilecek_urunler(PROJE)
+        il = _il_secici("manuel_il")
+        urunler = [u for u in y.manuel_girilecek_urunler(PROJE) if il == TUM_ILLER or ilde_mi(u, il)]
         if not urunler:
             st.info("Manuel girilecek aktif ürün yok. 'Ürünler' sayfasından ürün ekleyin ya da aktif yapın.")
         else:
@@ -222,8 +237,9 @@ def sayfa_magaza():
         st.subheader("Kapsama: ağırlığın ne kadarı gerçekten izleniyor?")
         st.caption("Katalogda aktif ürünü olan marketlerin payları toplamı. Eksik kalan pay, endekste izlenen "
                    "marketlere oransal dağıtılır (yöntem notunda yazılı). Düşük kapsama = manuel giriş gerekli.")
-        kap = kapsama_orani(PROJE)
-        oto = kapsama_orani(PROJE, sadece_otomatik=True)
+        k_il = _il_secici("kapsama_il", tum_dahil=False)
+        kap = kapsama_orani(PROJE, il=k_il)
+        oto = kapsama_orani(PROJE, sadece_otomatik=True, il=k_il)
         cubuk = st.column_config.ProgressColumn(min_value=0, max_value=100, format="%.0f%%")
         st.dataframe(pd.DataFrame([{"grup": g, "katalogda (otomatik + manuel) %": float(v) * 100,
                                     "otomatik çekilen %": float(oto.get(g, 0)) * 100} for g, v in kap.items()]),
@@ -240,18 +256,24 @@ def sayfa_magaza():
         if not satirlar:
             st.info("Bu grupta ürün yok.")
             return
-        df = pd.DataFrame([{"urun_id": u["urun_id"], "işletme": u["marka_isletme"], "ürün": u["urun"],
-                            "aktif": aktif_mi(u), "ağırlık": float(u["agirlik"])} for u in satirlar])
+        df = pd.DataFrame([{"urun_id": u["urun_id"], "il": _il_adi(urun_ili(u)), "işletme": u["marka_isletme"],
+                            "ürün": u["urun"], "aktif": aktif_mi(u), "ağırlık": float(u["agirlik"]),
+                            "_il": urun_ili(u)} for u in satirlar])
         duzen = st.data_editor(df, hide_index=True, width="stretch",
-                               disabled=["urun_id", "işletme", "ürün", "aktif"],
+                               disabled=["urun_id", "il", "işletme", "ürün", "aktif"],
+                               column_order=["urun_id", "il", "işletme", "ürün", "aktif", "ağırlık"],
                                column_config={"ağırlık": st.column_config.NumberColumn(min_value=0.0, step=0.05, format="%.3f")})
-        aktifler = duzen.loc[duzen["aktif"], "ağırlık"]
-        if aktifler.nunique() <= 1:
-            st.info("Aktif ürünlerin hepsi eşit: eşit ağırlık uygulanır.")
-        elif abs(aktifler.sum() - 1) <= 0.001:
-            st.success(f"Aktif toplam: {aktifler.sum():.3f} ✓")
-        else:
-            st.warning(f"Aktif toplam: {aktifler.sum():.3f} — 1 olmalı")
+        st.caption("Toplam her il için ayrı kontrol edilir (bir ilin grubu = o ilin ürünleri + 'Tüm iller' ürünleri).")
+        for il in iller(ayarlari_oku(PROJE)):
+            aktifler = duzen.loc[duzen["aktif"] & duzen["_il"].isin([il, TUM_ILLER]), "ağırlık"]
+            if aktifler.empty:
+                continue
+            if aktifler.nunique() <= 1:
+                st.info(f"{_il_adi(il)}: aktif ürünlerin hepsi eşit, eşit ağırlık uygulanır.")
+            elif abs(aktifler.sum() - 1) <= 0.001:
+                st.success(f"{_il_adi(il)}: aktif toplam {aktifler.sum():.3f} ✓")
+            else:
+                st.warning(f"{_il_adi(il)}: aktif toplam {aktifler.sum():.3f} — 1 olmalı")
         if st.button("Ağırlıkları kaydet", type="primary", key="diger_kaydet"):
             try:
                 y.grup_agirliklarini_kaydet(PROJE, grup, dict(zip(duzen["urun_id"], duzen["ağırlık"])))
@@ -300,13 +322,16 @@ def sayfa_urunler():
     _yalniz_goruntule()
     ayar = ayarlari_oku(PROJE)
     katalog = urunleri_oku(PROJE, ayar)
+    il_filtre = _il_secici("urunler_il")
     c1, c2 = st.columns(2)
     sadece_aktif = c1.toggle("Yalnızca aktif ürünler", value=True)
     arama = c2.text_input("Ara (ürün, marka, grup)")
-    df = pd.DataFrame([{k: u.get(k, "") for k in ("urun_id", "aktif", "anket_kategorisi", "grup", "marka_isletme",
-                                                   "urun", "birim_miktar", "birim_turu", "platform", "agirlik",
-                                                   "baz_fiyat_tl", "not")} for u in katalog])
-    if sadece_aktif:
+    df = pd.DataFrame([{"urun_id": u["urun_id"], "aktif": u.get("aktif", ""), "il": _il_adi(urun_ili(u)),
+                        **{k: u.get(k, "") for k in ("anket_kategorisi", "grup", "marka_isletme", "urun",
+                                                      "birim_miktar", "birim_turu", "platform", "agirlik",
+                                                      "baz_fiyat_tl", "not")}}
+                       for u in katalog if il_filtre == TUM_ILLER or ilde_mi(u, il_filtre)])
+    if sadece_aktif and not df.empty:
         df = df[df["aktif"] == "evet"]
     if arama:
         maske = df.apply(lambda r: arama.lower() in " ".join(map(str, r.values)).lower(), axis=1)
@@ -322,6 +347,10 @@ def sayfa_urunler():
             c1, c2 = st.columns(2)
             marka = c1.text_input("Marka / işletme (satış noktası)", placeholder="ör. Kampüs Simitçisi (Beyazıt)")
             urun = c2.text_input("Ürün (marka, boy, gramaj dahil)", placeholder="ör. Susamlı Simit")
+            il_kodlari = [*iller(ayarlari_oku(PROJE)), TUM_ILLER]
+            yeni_il = st.selectbox("İl", il_kodlari, format_func=_il_adi,
+                                   help="Ürünün fiyatının gözlendiği il. Her ilde aynı fiyatla satılan ürün "
+                                        "(ör. Spotify) için 'Tüm iller'.")
             c3, c4, c5 = st.columns(3)
             grup = c3.selectbox("Grup", [g["grup"] for g in gruplar])
             birim = c4.selectbox("Birim türü", ["adet", "porsiyon", "g", "ml", "kwh", "m3", "m2"])
@@ -337,7 +366,7 @@ def sayfa_urunler():
                 g = next(x for x in gruplar if x["grup"] == grup)
                 try:
                     uid = y.urun_ekle(PROJE, dosya, {
-                        "marka_isletme": marka, "urun": urun, "anket_kategorisi": g["anket_kategorisi"],
+                        "marka_isletme": marka, "urun": urun, "il": yeni_il, "anket_kategorisi": g["anket_kategorisi"],
                         "grup": grup, "birim_turu": birim, "birim_miktar": miktar, "cekim_sikligi": siklik,
                         "baz_fiyat_tl": f"{y.sayi(baz, 'Baz fiyat'):.2f}" if baz.strip() else "",
                         "baz_tarih": date.today().isoformat() if baz.strip() else "", "not": not_})
@@ -346,7 +375,7 @@ def sayfa_urunler():
                     _hata_goster(e)
     with durum:
         with st.form("aktiflik"):
-            secenek = {f"{'✅' if aktif_mi(u) else '⏸️'} {u['urun_id']}": u for u in katalog}
+            secenek = {f"{'✅' if aktif_mi(u) else '⏸️'} [{_il_adi(urun_ili(u))}] {u['urun_id']}": u for u in katalog}
             sec = st.selectbox("Ürün", list(secenek))
             hedef = st.radio("Yeni durum", ["aktif", "pasif"], horizontal=True)
             neden = st.text_input("Neden (zorunlu)", placeholder="ör. menüden kalktı / şube değişti")
@@ -375,7 +404,8 @@ from pano.ortak import cizgi as _cizgi  # noqa: E402
 def _canli(test_dahil: bool) -> dict:
     s = endeks_calistir(PROJE, test_dahil=test_dahil, kaydet=False)
     return {"haftalik": pd.DataFrame(s["satirlar"]), "aylik": pd.DataFrame(s["aylik"]),
-            "grup_fiyat": pd.DataFrame(grup_ortalama_fiyatlari(PROJE, s["kok"], s["seriler"], s["urunler"], s["haftalar"])),
+            "grup_fiyat": pd.DataFrame(grup_ortalama_fiyatlari(PROJE, s["koklar"], s["seriler"], s["urunler"],
+                                                               s["haftalar"])),
             "seriler": s["seriler"], "urunler": s["urunler"], "haftalar": s["haftalar"], "surum": s["surum"],
             "uyarilar": s["uyarilar"]}
 
@@ -395,6 +425,7 @@ def sayfa_genel():
     kaynak = c1.radio("Kaynak", secenekler, horizontal=True, label_visibility="collapsed")
     test_dahil = c2.toggle("Deneme (test) çekimlerini dahil et", value=False, disabled=kaynak != secenekler[0],
                            help="Yalnız denemek için. Yayımlanan endekse test çekimleri girmez.")
+    il = _il_secici("canli_il")
     if kaynak.startswith("Son kayıtlı"):
         df = kayitli
         st.caption(f"Hesaplama no {hid} · {df['yontem_surumu'].iloc[0]} · {df['hesaplama_zamani'].iloc[0][:16]}")
@@ -403,10 +434,16 @@ def sayfa_genel():
         df = veri["haftalik"]
         st.caption(f"Kaydedilmemiş canlı hesap · {veri['surum']}")
         for u in veri["uyarilar"]:
-            st.warning(u)
+            if il == TUM_ILLER or u.startswith(_il_adi(il) + ":"):
+                st.warning(u)
+    tum_df = df
+    df = df[df["il"] == il] if not df.empty and "il" in df else df.iloc[0:0]
     if df.empty:
-        st.info("Henüz hesaplanacak veri yok. İlk haftalık çekimden sonra burada endeks görünecek.")
+        st.info("Henüz hesaplanacak veri yok. İlk haftalık çekimden sonra burada endeks görünecek."
+                if tum_df.empty else f"{_il_adi(il)} için henüz veri yok.")
         return
+    if il == TUM_ILLER:
+        st.caption("Tüm iller: illerin endekslerinin il ağırlıklarıyla (ayarlar.yaml → iller) zincirleme ortalaması.")
 
     haftalar = sorted(df["donem"].unique())
     son, onceki = haftalar[-1], (haftalar[-2] if len(haftalar) > 1 else None)
@@ -437,6 +474,14 @@ def sayfa_genel():
         tablo = cizim.pivot_table(index="donem", columns="seri", values="deger").round(2)
         st.dataframe(tablo, width="stretch")
 
+    il_genel = tum_df[(tum_df["seviye"] == "genel")].copy()
+    if il_genel["il"].nunique() > 2:          # en az iki il + tüm iller
+        st.subheader("İllere göre genel endeks")
+        il_genel["seri"], il_genel["deger"] = il_genel["il"].map(_il_adi), il_genel["endeks"].astype(float)
+        from pano.ortak import il_rengi
+        st.altair_chart(_cizgi(il_genel, "seri", "Endeks (baz = 100)",
+                               {_il_adi(k): il_rengi(k) for k in dict.fromkeys(il_genel["il"])}), width="stretch")
+
     st.subheader(f"{son} — kategori ayrıntısı")
     detay = df[(df["donem"] == son) & df["seviye"].isin(["anket_kategorisi", "alt_kategori", "grup"])].copy()
     detay["durum"] = detay.get("durum", pd.Series(dtype=str)).map(DURUM_ADLARI).fillna(detay.get("durum"))
@@ -447,9 +492,11 @@ def sayfa_genel():
 
 def sayfa_gruplar():
     st.header("Grup ve ürün fiyatları")
+    il = _il_secici("gruplar_il")
     test_dahil = st.toggle("Deneme (test) çekimlerini dahil et", value=False)
     veri = _canli(test_dahil)
     df = veri["haftalik"]
+    df = df[df["il"] == il] if not df.empty else df
     if df.empty:
         st.info("Henüz veri yok.")
         return
@@ -462,12 +509,17 @@ def sayfa_gruplar():
         st.markdown(f"**{grup} — endeks (baz = 100)**")
         st.altair_chart(_cizgi(g, None, "Endeks", yukseklik=260), width="stretch")
     gf = veri["grup_fiyat"]
-    gf = gf[gf["grup"] == grup].rename(columns={"ortalama_birim_fiyat": "deger"}) if not gf.empty else gf
+    gf = gf[(gf["grup"] == grup) & ((gf["il"] == il) | (il == TUM_ILLER))].rename(
+        columns={"ortalama_birim_fiyat": "deger"}) if not gf.empty else gf
     with sag:
         if not gf.empty:
             birim = gf["birim"].iloc[0]
             st.markdown(f"**Mağaza ağırlıklı ortalama birim fiyat ({birim})**")
-            st.altair_chart(_cizgi(gf, None, birim, yukseklik=260), width="stretch")
+            if il == TUM_ILLER:     # tüm illerde: her ilin ortalama fiyatı ayrı çizgi (fiyat düzeyi karşılaştırması)
+                gf = gf.assign(seri=gf["il"].map(_il_adi))
+                st.altair_chart(_cizgi(gf, "seri", birim, yukseklik=260), width="stretch")
+            else:
+                st.altair_chart(_cizgi(gf, None, birim, yukseklik=260), width="stretch")
             st.caption("Bilgi amaçlıdır; endeks ortalama fiyattan değil, her ürünün kendi fiyat değişiminden hesaplanır.")
 
     st.markdown("**Ürünler**")
@@ -475,14 +527,15 @@ def sayfa_gruplar():
     son, baz = haftalar[-1], haftalar[0]
     satirlar = []
     for uid, u in urunler.items():
-        if u["grup"] != grup:
+        if u["grup"] != grup or not (il == TUM_ILLER or ilde_mi(u, il)):
             continue
         carpan, etiket = BIRIM_DONUSUM[u["birim_turu"]]
         s = seriler.get(uid, {})
         son_h = max(s) if s else None
         p_son = s[son_h][0] * float(carpan) if son_h else None
         p_baz = s[baz][0] * float(carpan) if baz in s else None
-        satirlar.append({"işletme/mağaza": u["marka_isletme"], "ürün": u["urun"], "birim": etiket,
+        satirlar.append({"il": _il_adi(urun_ili(u)), "işletme/mağaza": u["marka_isletme"], "ürün": u["urun"],
+                         "birim": etiket,
                          "son fiyat": round(p_son, 2) if p_son else None, "son gözlem haftası": son_h,
                          "baz fiyat": round(p_baz, 2) if p_baz else None,
                          "bazdan değişim %": round((p_son / p_baz - 1) * 100, 1) if p_son and p_baz else None,
@@ -495,6 +548,7 @@ def sayfa_artanlar():
     c1, c2 = st.columns([3, 2])
     donem = c1.radio("Karşılaştırma", ["Son hafta", "Son 4 hafta", "Bazdan beri"], horizontal=True)
     test_dahil = c2.toggle("Deneme (test) çekimlerini dahil et", value=False)
+    il = _il_secici("artanlar_il")
     veri = _canli(test_dahil)
     haftalar, seriler, urunler = veri["haftalar"], veri["seriler"], veri["urunler"]
     if len(haftalar) < 2:
@@ -504,9 +558,10 @@ def sayfa_artanlar():
     bas = {"Son hafta": haftalar[-2], "Son 4 hafta": haftalar[max(0, len(haftalar) - 5)], "Bazdan beri": haftalar[0]}[donem]
     satirlar = []
     for uid, s in seriler.items():
-        if son in s and bas in s:
+        if son in s and bas in s and (il == TUM_ILLER or ilde_mi(urunler[uid], il)):
             u = urunler[uid]
-            satirlar.append({"ürün": f"{u['marka_isletme']} – {u['urun']}", "grup": u["grup"],
+            satirlar.append({"ürün": f"{u['marka_isletme']} – {u['urun']}", "il": _il_adi(urun_ili(u)),
+                             "grup": u["grup"],
                              "değişim %": round((s[son][0] / s[bas][0] - 1) * 100, 1)})
     if not satirlar:
         st.info(f"{bas} ile {son} arasında iki haftada da fiyatı olan ürün yok.")
@@ -519,7 +574,7 @@ def sayfa_artanlar():
         cubuk = alt.Chart(ust).encode(
             y=alt.Y("ürün:N", sort="-x", title=None, axis=alt.Axis(labelLimit=320)),
             x=alt.X("değişim %:Q", title="Değişim (%)"),
-            tooltip=["ürün", "grup", alt.Tooltip("değişim %:Q", format=".1f")])
+            tooltip=["ürün", "il", "grup", alt.Tooltip("değişim %:Q", format=".1f")])
         st.altair_chart((cubuk.mark_bar(color=SERI_RENKLERI[0], cornerRadiusEnd=4, size=14)
                          + cubuk.mark_text(align="left", dx=4).encode(text=alt.Text("değişim %:Q", format="+.1f")))
                         .properties(height=max(120, 26 * len(ust))), width="stretch")
@@ -538,8 +593,9 @@ def sayfa_eksik():
     test_dahil = c2.toggle("Deneme çekimleri dahil", value=False)
     sadece_manuel = c3.toggle("Yalnız manuel girilecekler", value=False,
                               help="Gönüllüler için bu haftanın elle girilecek fiyat listesi")
+    il = _il_secici("eksik_il")
     try:
-        rapor = eksik_veri_raporu(PROJE, hafta.strip(), test_dahil)
+        rapor = eksik_veri_raporu(PROJE, hafta.strip(), test_dahil, il=None if il == TUM_ILLER else il)
     except ValueError:
         st.error("Hafta biçimi YYYY-Www olmalı (ör. 2026-W49).")
         return
@@ -552,10 +608,11 @@ def sayfa_eksik():
     st.dataframe(pd.DataFrame([{"neden": k, "ürün sayısı": v} for k, v in ozet(rapor).items()]),
                  hide_index=True, width="stretch")
     df = pd.DataFrame(rapor)
-    st.dataframe(df[["grup", "isletme_magaza", "urun", "veri_girisi", "neden", "son_gecerli_fiyat_tarihi",
+    df["il"] = df["il"].map(_il_adi)
+    st.dataframe(df[["il", "grup", "isletme_magaza", "urun", "veri_girisi", "neden", "son_gecerli_fiyat_tarihi",
                      "kac_haftadir_eksik", "ayrinti"]], hide_index=True, width="stretch")
     st.download_button("CSV olarak indir", df.to_csv(index=False).encode("utf-8-sig"),
-                       file_name=f"eksik_veri_{hafta}.csv", mime="text/csv")
+                       file_name=f"eksik_veri_{hafta}{'' if il == TUM_ILLER else '_' + il}.csv", mime="text/csv")
 
     st.subheader("Son çekimler")
     from sqlalchemy import func, select
@@ -583,9 +640,13 @@ def sayfa_disa_aktar():
     if st.button("Endeksi hesapla ve kaydet (yayımla)", type="primary"):
         s = endeks_calistir(PROJE)
         st.cache_data.clear()
-        genel = [r for r in s["satirlar"] if r["seviye"] == "genel"]
-        st.success(f"Kaydedildi: hesaplama no {s['hesaplama_id']} · genel endeks "
-                   f"{genel[-1]['endeks']:.2f} ({genel[-1]['donem']})" if genel else "Kaydedildi (veri yok).")
+        son_genel = {r["il"]: r for r in s["satirlar"] if r["seviye"] == "genel"}
+        if son_genel:
+            ozet = " · ".join(f"{_il_adi(il)} {r['endeks']:.2f}".replace(".", ",") for il, r in son_genel.items())
+            st.success(f"Kaydedildi: hesaplama no {s['hesaplama_id']} · genel endeks "
+                       f"({next(iter(son_genel.values()))['donem']}): {ozet}")
+        else:
+            st.success("Kaydedildi (veri yok).")
     if st.button("Excel dosyası oluştur"):
         yol = excel_olustur(PROJE)
         st.download_button("Excel'i indir", yol.read_bytes(), file_name=yol.name,

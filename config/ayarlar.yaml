@@ -33,6 +33,20 @@ gruplar_dosyasi: config/gruplar.csv
 magaza_agirliklari_dosyasi: config/magaza_agirliklari.csv
 
 # ---------------------------------------------------------------------
+# İLLER
+# ---------------------------------------------------------------------
+# Endeks her il için AYRI hesaplanır (kendi ürünleri, kendi mağazaları, kendi
+# kiraları). Katalogdaki 'il' sütununa buradaki kodlardan biri yazılır; her ilde
+# aynı fiyatla satılan ürünler (Spotify, Netflix …) için 'tum' yazılır, bu
+# ürünler her ilin endeksine girer.
+# 'agirlik': "Üç il birlikte" serisinde ilin payı. Toplamı 1 olmalı.
+#    Şimdilik YER TUTUCU (eşit) — öğrenci sayısı ya da anket gelince güncellenecek.
+iller:
+  istanbul: {ad: İstanbul, agirlik: 0.34}
+  ankara:   {ad: Ankara,   agirlik: 0.33}
+  izmir:    {ad: İzmir,    agirlik: 0.33}
+
+# ---------------------------------------------------------------------
 # ENDEKS AĞIRLIKLARI
 # ---------------------------------------------------------------------
 # 1) Anket kategorileri: Anketten gelecek harcama payları. Toplamı 1 olmalı.

@@ -47,7 +47,7 @@ def _veritabani(tmp_path) -> str:
                 for seviye, kod in [("genel", "GENEL"), ("anket_kategorisi", "yemek"),
                                     ("alt_kategori", "market_gida"), ("grup", "Süt")]:
                     b.execute(insert(vt.endeks_degerleri).values(
-                        hesaplama_id=hid, seviye=seviye, kod=kod, donem=donem, endeks=deger * carpan,
+                        hesaplama_id=hid, il="istanbul", seviye=seviye, kod=kod, donem=donem, endeks=deger * carpan,
                         gozlem_sayisi=3, tasinan_sayisi=0, hesaplama_zamani="2026-12-01T10:00:00+03:00",
                         yontem_surumu=surum, durum="baz" if donem == "2026-W48" else "hesaplandi"))
     return adres
@@ -177,7 +177,7 @@ def _kira_ekle(adres: str) -> None:
         for donem, deger in [("2026-W48", 100.0), ("2026-W49", 101.0), ("2026-W50", 101.0)]:
             for seviye, kod in [("alt_kategori", "kira"), ("grup", "Kira – Marmara Göztepe")]:
                 b.execute(insert(vt.endeks_degerleri).values(
-                    hesaplama_id=1, seviye=seviye, kod=kod, donem=donem, endeks=deger, gozlem_sayisi=5,
+                    hesaplama_id=1, il="istanbul", seviye=seviye, kod=kod, donem=donem, endeks=deger, gozlem_sayisi=5,
                     tasinan_sayisi=0, hesaplama_zamani="2026-12-01T10:00:00+03:00",
                     yontem_surumu="v1|raf_fiyati|test_dahil=0", durum="baz" if donem == "2026-W48" else "hesaplandi"))
 
@@ -330,3 +330,69 @@ def test_karanlik_modda_uyari_kutulari_koyu():
     for tur, zemin, yazi in KOYU_UYARI:
         assert f'stAlertContent{tur}"]) {{background:{zemin} !important}}' in css
         assert f'stAlertContent{tur}"]) * {{color:{yazi} !important}}' in css
+
+
+# --- İller: il seçici ve illere göre karşılaştırma ----------------------------
+def _iller_veritabani(tmp_path) -> str:
+    """İstanbul +%2, Ankara +%5, tüm iller +%3,5 (yayımlanan hesaplama no 1)."""
+    adres = f"sqlite:///{tmp_path / 'iller.db'}"
+    m = vt.baglan(adres)
+    with m.begin() as b:
+        for il, artis in [("istanbul", 1.02), ("ankara", 1.05), ("tum", 1.035)]:
+            for donem, carpan in [("2026-W48", 1.0), ("2026-W49", artis)]:
+                for seviye, kod in [("genel", "GENEL"), ("anket_kategorisi", "yemek"),
+                                    ("alt_kategori", "market_gida"), ("grup", "Süt")]:
+                    b.execute(insert(vt.endeks_degerleri).values(
+                        hesaplama_id=1, il=il, seviye=seviye, kod=kod, donem=donem, endeks=100 * carpan,
+                        gozlem_sayisi=3, tasinan_sayisi=0, hesaplama_zamani="2026-12-01T10:00:00+03:00",
+                        yontem_surumu="v2|raf_fiyati|test_dahil=0",
+                        durum="baz" if donem == "2026-W48" else "hesaplandi"))
+    return adres
+
+
+def test_genel_bakis_il_secimi_ve_karsilastirma(tmp_path, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setenv(vt.OKUR_ORTAM_DEGISKENI, _iller_veritabani(tmp_path))
+    at = AppTest.from_function(_alan_betigi, args=(str(PROJE), "sayfa_genel"), default_timeout=60).run()
+    assert not at.exception, at.exception
+    secici = at.segmented_control(key="il_secici")
+    assert secici.options == ["2 il birlikte", "İstanbul", "Ankara"] and secici.value == "tum"
+    md = _metin(at)
+    assert "103,50" in md and "▲ %3,50" in md                      # varsayılan: iller birlikte
+    assert any("İllere göre genel endeks" in s.value for s in at.subheader)
+    assert "İstanbul %51" in " ".join(c.value for c in at.caption)  # 0,34 / (0,34 + 0,33)
+    secici.set_value("ankara").run()
+    assert not at.exception, at.exception
+    md = _metin(at)
+    assert "105,00" in md and "▲ %5,00" in md
+    assert at.session_state["il_tercihi"] == "ankara"
+
+
+def test_alan_sayfasi_secilen_ilin_endeksini_gosterir(tmp_path, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setenv(vt.OKUR_ORTAM_DEGISKENI, _iller_veritabani(tmp_path))
+    at = AppTest.from_function(_alan_betigi, args=(str(PROJE), "sayfa_market"), default_timeout=60)
+    at.session_state["il_tercihi"] = "istanbul"          # başka sayfada seçilen il korunur
+    at.run()
+    assert not at.exception, at.exception
+    assert at.segmented_control(key="il_secici").value == "istanbul"
+    md = _metin(at)
+    assert "Market alışverişi endeksi" in md and "102,00" in md
+    assert any("İllere göre market alışverişi" in s.value for s in at.subheader)
+
+
+def test_tek_il_varsa_secici_yok(tmp_path, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setenv(vt.OKUR_ORTAM_DEGISKENI, _veritabani(tmp_path))
+    at = AppTest.from_function(_alan_betigi, args=(str(PROJE), "sayfa_genel"), default_timeout=60).run()
+    assert not at.exception, at.exception
+    assert not at.segmented_control
+    assert any("yalnız bu ilin verisi" in c.value for c in at.caption)
+
+
+def test_indirilen_veride_il_sutunu(tmp_path, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setenv(vt.OKUR_ORTAM_DEGISKENI, _iller_veritabani(tmp_path))
+    at = AppTest.from_function(_alan_betigi, args=(str(PROJE), "sayfa_indir"), default_timeout=60).run()
+    assert not at.exception, at.exception
+    assert any("il" in m.value and "tum" in m.value for m in at.markdown)
