@@ -19,8 +19,8 @@ bilgisayarda çalışır; Vercel yalnızca siteyi yayımlar.
 3. **Framework Preset: Other**. Root Directory, Build Command ve Output Directory'ye **dokunmayın**.
 4. **Environment Variables** bölümüne aşağıdaki 4 ayarı ekleyin (2. adım), sonra **Deploy**.
 
-Ayarlar `vercel.json` dosyasındadır: bütün adresler `api/index.py`'ye gider, sunucu Singapur'dadır
-(`sin1`, Supabase projesiyle aynı bölge), bir istek en çok 60 saniye sürebilir.
+Ayarlar `vercel.json` dosyasındadır: tek servis (FastAPI, giriş noktası `index.py`), sunucu Singapur'dadır
+(`sin1`, Supabase projesiyle aynı bölge).
 
 ## 2. Ortam değişkenleri (Settings → Environment Variables)
 

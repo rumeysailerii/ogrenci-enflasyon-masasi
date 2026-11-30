@@ -1,13 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["sin1"],
   "services": {
     "app": {
       "root": ".",
       "framework": "fastapi"
-    },
-    "pano": {
-      "root": "pano",
-      "runtime": "python"
     }
   },
   "rewrites": [

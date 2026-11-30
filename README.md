@@ -56,7 +56,7 @@ enflasyon_masasi/
 │   ├── yetki.py            yönetici şifresi (yalnızca özeti saklanır)
 │   └── veritabani.py       tablolar (SQLite; PostgreSQL'e geçmeye hazır)
 ├── web/                    İNTERNET SİTESİ (Vercel): sonuçlar + şifreli yönetici paneli (docs/VERCEL.md)
-├── api/index.py            Vercel giriş noktası (vercel.json bütün adresleri buraya yönlendirir)
+├── index.py                Vercel giriş noktası (FastAPI; vercel.json)
 ├── pano/                   bilgisayardaki Streamlit panosu
 │   ├── app.py              ekran: menü ve yönetici girişi (buradan çalıştırılır)
 │   ├── okur.py             Sonuçlar sayfaları (salt okunur, yayımlanan endeks)
