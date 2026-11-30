@@ -448,6 +448,13 @@ def yayim(request: Request):
 def yayimla(request: Request):
     _yonetici(request)
     from enflasyon.endeks import calistir
+    # Katalog (sitede eklenen ürünler dahil) veritabanına eşitlenir ve katalogdaki baz fiyatlar
+    # yüklenir; yoksa yeni ürünlerin Excel'de yazılan ilk fiyatları hesaba girmez.
+    ayar = ayarlari_oku(PROJE)
+    motor = vt.proje_motoru(PROJE, ayar)
+    katalog = urunleri_oku(PROJE, ayar)
+    vt.katalogu_esitle(motor, katalog)
+    vt.baz_fiyatlari_yukle(motor, katalog)
     s = calistir(PROJE)
     okur.onbellegi_temizle()
     return _yayim_sayfasi(request, mesaj=f"Yayımlandı: hesaplama no {s['hesaplama_id']}. Sonuç sayfaları en geç "

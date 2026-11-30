@@ -1,34 +1,35 @@
 grup,alt_kategori,anket_kategorisi,agirlik,birim_fiyat_birimi,aciklama
-Burger,disarida_yeme_icme,yemek,0.12,TL/porsiyon,
-Tavuk,disarida_yeme_icme,yemek,0.05,TL/porsiyon,
-Pizza,disarida_yeme_icme,yemek,0.10,TL/porsiyon,
-Dürüm,disarida_yeme_icme,yemek,0.06,TL/porsiyon,
-Döner,disarida_yeme_icme,yemek,0.08,TL/porsiyon,
-Pide,disarida_yeme_icme,yemek,0.03,TL/porsiyon,
-Köfte,disarida_yeme_icme,yemek,0.04,TL/porsiyon,
-Tavuk tabağı,disarida_yeme_icme,yemek,0.03,TL/porsiyon,
-İskender,disarida_yeme_icme,yemek,0.02,TL/porsiyon,
-Pilav,disarida_yeme_icme,yemek,0.04,TL/porsiyon,
-Çiğ köfte,disarida_yeme_icme,yemek,0.04,TL/porsiyon,
-Tatlı,disarida_yeme_icme,yemek,0.02,TL/porsiyon,
-Waffle,disarida_yeme_icme,yemek,0.02,TL/porsiyon,
-Fırın/kahvaltı,disarida_yeme_icme,yemek,0.05,TL/porsiyon,simit ve açma buraya
-Yan ürün / alternatif,disarida_yeme_icme,yemek,0.04,TL/porsiyon,
-Ekonomik alternatif,disarida_yeme_icme,yemek,0.06,TL/porsiyon,
-Kahve,disarida_yeme_icme,yemek,0.10,TL/porsiyon,
-Çay ve soğuk içecek,disarida_yeme_icme,yemek,0.05,TL/porsiyon,"çay, 0,5 L su, ayran (manuel)"
-Yemekhane,disarida_yeme_icme,yemek,0.05,TL/porsiyon,üniversite yemekhanesi / KYK yemek ücreti (manuel)
+Burger,disarida_yeme_icme,yemek,0.1152,TL/porsiyon,
+Tavuk,disarida_yeme_icme,yemek,0.0480,TL/porsiyon,
+Pizza,disarida_yeme_icme,yemek,0.0960,TL/porsiyon,
+Dürüm,disarida_yeme_icme,yemek,0.0576,TL/porsiyon,
+Döner,disarida_yeme_icme,yemek,0.0768,TL/porsiyon,
+Pide,disarida_yeme_icme,yemek,0.0288,TL/porsiyon,
+Köfte,disarida_yeme_icme,yemek,0.0384,TL/porsiyon,
+Tavuk tabağı,disarida_yeme_icme,yemek,0.0288,TL/porsiyon,
+İskender,disarida_yeme_icme,yemek,0.0192,TL/porsiyon,
+Pilav,disarida_yeme_icme,yemek,0.0384,TL/porsiyon,
+Çiğ köfte,disarida_yeme_icme,yemek,0.0384,TL/porsiyon,
+Tatlı,disarida_yeme_icme,yemek,0.0192,TL/porsiyon,
+Waffle,disarida_yeme_icme,yemek,0.0192,TL/porsiyon,
+Fırın/kahvaltı,disarida_yeme_icme,yemek,0.0480,TL/porsiyon,simit ve açma buraya
+Yan ürün / alternatif,disarida_yeme_icme,yemek,0.0384,TL/porsiyon,
+Ekonomik alternatif,disarida_yeme_icme,yemek,0.0576,TL/porsiyon,
+Kahve,disarida_yeme_icme,yemek,0.0960,TL/porsiyon,
+Çay ve soğuk içecek,disarida_yeme_icme,yemek,0.0480,TL/porsiyon,"çay, 0,5 L su, ayran (manuel)"
+Yemekhane,disarida_yeme_icme,yemek,0.0480,TL/porsiyon,üniversite yemekhanesi / KYK yemek ücreti (manuel)
+Makarna (kafe),disarida_yeme_icme,yemek,0.0400,TL/porsiyon,kafelerde porsiyon makarna (market paket makarnası 'Makarna' grubunda)
 İstanbulkart,sehir_ici,ulasim,1,TL/adet,biniş ücreti
 Şehirlerarası otobüs,sehirlerarasi,ulasim,0.5,TL/adet,
 YHT,sehirlerarasi,ulasim,0.5,TL/adet,
 KYK yurt,yurt,barinma,1,TL/adet,aylık ücret
-Kira – Marmara Göztepe,kira,barinma,1,TL/m²,"kiralık ilan m² fiyatı (mahalle); Marmara Üniversitesi Göztepe kampüsü çevresi"
-Kira – YTÜ Davutpaşa,kira,barinma,1,TL/m²,"kiralık ilan m² fiyatı (mahalle); Yıldız Teknik Üniversitesi Davutpaşa kampüsü çevresi"
-Kira – YTÜ Yıldız,kira,barinma,1,TL/m²,"kiralık ilan m² fiyatı (mahalle); Yıldız Teknik Üniversitesi Beşiktaş (Yıldız) kampüsü çevresi"
-Kira – Boğaziçi,kira,barinma,1,TL/m²,"kiralık ilan m² fiyatı (mahalle); Boğaziçi Üniversitesi Güney/Kuzey kampüs çevresi"
-Kira – İTÜ Ayazağa,kira,barinma,1,TL/m²,"kiralık ilan m² fiyatı (mahalle); İTÜ Ayazağa kampüsü çevresi"
-Kira – İstanbul Ü. Beyazıt,kira,barinma,1,TL/m²,"kiralık ilan m² fiyatı (mahalle); İstanbul Üniversitesi Beyazıt kampüsü çevresi"
-Kira – şehir geneli,kira,barinma,1,TL/m²,"kiralık ilan m² fiyatı (mahalle); Ankara/İzmir şehir ortalaması; mahalle seçimi bekleniyor"
+Kira – Marmara Göztepe,kira,barinma,1,TL/m²,kiralık ilan m² fiyatı (mahalle); Marmara Üniversitesi Göztepe kampüsü çevresi
+Kira – YTÜ Davutpaşa,kira,barinma,1,TL/m²,kiralık ilan m² fiyatı (mahalle); Yıldız Teknik Üniversitesi Davutpaşa kampüsü çevresi
+Kira – YTÜ Yıldız,kira,barinma,1,TL/m²,kiralık ilan m² fiyatı (mahalle); Yıldız Teknik Üniversitesi Beşiktaş (Yıldız) kampüsü çevresi
+Kira – Boğaziçi,kira,barinma,1,TL/m²,kiralık ilan m² fiyatı (mahalle); Boğaziçi Üniversitesi Güney/Kuzey kampüs çevresi
+Kira – İTÜ Ayazağa,kira,barinma,1,TL/m²,kiralık ilan m² fiyatı (mahalle); İTÜ Ayazağa kampüsü çevresi
+Kira – İstanbul Ü. Beyazıt,kira,barinma,1,TL/m²,kiralık ilan m² fiyatı (mahalle); İstanbul Üniversitesi Beyazıt kampüsü çevresi
+Kira – şehir geneli,kira,barinma,1,TL/m²,kiralık ilan m² fiyatı (mahalle); Ankara/İzmir şehir ortalaması; mahalle seçimi bekleniyor
 Elektrik,enerji,barinma,0.5,TL/kWh,tarife
 Doğalgaz,enerji,barinma,0.5,TL/m3,tarife
 Dijital abonelik,dijital_abonelik,sosyal_yasam,1,TL/adet,Spotify / Netflix / YouTube Premium öğrenci
@@ -42,7 +43,7 @@ Ayçiçek yağı,market_gida,yemek,1,TL/L,1 L ayçiçek yağı
 Hazır noodle,market_gida,yemek,1,TL/adet,
 Sebze (domates / patates / soğan),market_gida,yemek,1,TL/kg,
 Tavuk göğüs,market_gida,yemek,1,TL/kg,
-Çay (paket),market_gida,yemek,1,TL/kg,"market çayı (kantin çayı ayrı grupta)"
-Kahve (paket),market_gida,yemek,1,TL/kg,"market kahvesi (kafe kahveleri 'Kahve' grubunda)"
-Şampuan / diş macunu,kisisel_bakim,saglik,1,TL/adet,"anket kategorisi GEÇİCİ: sağlık"
-Deterjan / tuvalet kağıdı,kisisel_bakim,saglik,1,TL/adet,"anket kategorisi GEÇİCİ: sağlık (barınma da olabilir)"
+Çay (paket),market_gida,yemek,1,TL/kg,market çayı (kantin çayı ayrı grupta)
+Kahve (paket),market_gida,yemek,1,TL/kg,market kahvesi (kafe kahveleri 'Kahve' grubunda)
+Şampuan / diş macunu,kisisel_bakim,saglik,1,TL/adet,anket kategorisi GEÇİCİ: sağlık
+Deterjan / tuvalet kağıdı,kisisel_bakim,saglik,1,TL/adet,anket kategorisi GEÇİCİ: sağlık (barınma da olabilir)
