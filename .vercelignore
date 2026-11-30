@@ -9,8 +9,7 @@ docs/
 .env
 .env.*
 # Bilgisayardaki Streamlit panosu: sitede yalnız pano/ortak.py kullanılır.
-# (pano/requirements.txt kalırsa Vercel klasörü ayrı bir uygulama sanıp derlemeyi durdurur.)
-pano/requirements.txt
+# pano/ altına requirements.txt KOYMAYIN: Vercel klasörü ayrı bir uygulama sanıp derlemeyi durdurur.
 pano/app.py
 pano/okur.py
 pano/yonetici.py

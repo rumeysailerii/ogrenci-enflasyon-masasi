@@ -1,3 +1,6 @@
+> **Not:** İnternet sitesi artık **Vercel**'de yayımlanıyor: [VERCEL.md](VERCEL.md). Bu belge eski Streamlit
+> Community Cloud kurulumunu anlatır ve artık güncellenmiyor.
+
 # Okur ekranını internete açmak (Streamlit Community Cloud)
 
 Amaç: Ekip dışındaki herkes **yayımlanan son endeksi** `https://<ad>.streamlit.app` adresinden
@@ -51,7 +54,7 @@ postgresql://enflasyon_okur.<proje-kodu>:<ŞİFRE>@<sunucu>.pooler.supabase.com:
      ```
 4. İsterseniz adresi seçin (ör. `ogrenci-enflasyon`) → **Deploy**.
 
-Bağımlılıklar `pano/requirements.txt` dosyasından kurulur (fiyat çekme araçları kurulmaz).
+Bağımlılıklar kökteki `requirements.txt` dosyasından kurulur; Streamlit için ayrıca `streamlit` eklenmelidir.
 Ekran ayarları `.streamlit/config.toml` dosyasındadır.
 
 ## 4. Kontrol
