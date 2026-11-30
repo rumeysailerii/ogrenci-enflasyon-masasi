@@ -1,0 +1,36 @@
+{% extends "taban.html" %}
+{% from "_parcalar.html" import il_secici %}
+{% block baslik %}Kategoriler ve gruplar · Öğrenci Enflasyon Masası{% endblock %}
+{% block icerik %}
+<h1>Kategoriler ve gruplar</h1>
+<p class="kunye">{{ kunye }}</p>
+{{ il_secici(il, "/kategoriler") }}
+{% if kategoriler %}
+  <div class="secici" role="group" aria-label="Kategori">
+    {% for kod, ad in kategoriler %}
+      <a href="/kategoriler?il={{ il.secili }}&kategori={{ kod }}" class="{{ 'secili' if kod == kategori else '' }}">{{ ad }}</a>
+    {% endfor %}
+  </div>
+  <h2>{{ kategori_adi }} ve alt kategorileri</h2>
+  <div class="grafik" data-spec="{{ kategori_grafik }}"></div>
+  {% if gruplar %}
+    <h2>Gruplar</h2>
+    <form method="get">
+      <input type="hidden" name="il" value="{{ il.secili }}"><input type="hidden" name="kategori" value="{{ kategori }}">
+      <details><summary>Grafikte gösterilecek gruplar ({{ g_sec|length }} seçili)</summary>
+        <div class="alanlar" style="margin:.6rem 0">
+          {% for g in gruplar %}<label style="color:inherit"><input type="checkbox" name="g" value="{{ g }}" {{ 'checked' if g in g_sec else '' }}> {{ g }}</label>{% endfor %}
+        </div>
+        <button type="submit">Göster</button>
+      </details>
+    </form>
+    {% if grup_grafik %}<div class="grafik" data-spec="{{ grup_grafik }}"></div>{% endif %}
+    <div class="tablo-kap" style="margin-top:1rem"><table>
+      <tr><th>alt kategori</th><th>grup</th><th>endeks</th><th>fiyatı izlenen ürün</th></tr>
+      {% for r in tablo %}<tr><td>{{ r.alt }}</td><td>{{ r.grup }}</td><td class="s">{{ r.endeks }}</td><td class="s">{{ r.izlenen }}</td></tr>{% endfor %}
+    </table></div>
+  {% endif %}
+{% else %}
+  <div class="mesaj bilgi">{{ il.secili_ad }} için henüz yayımlanmış bir değer yok; ilk fiyatlar girilip endeks yayımlanınca burada görünür.</div>
+{% endif %}
+{% endblock %}

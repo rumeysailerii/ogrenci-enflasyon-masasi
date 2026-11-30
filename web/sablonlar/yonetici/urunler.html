@@ -1,0 +1,69 @@
+{% extends "yonetici/_taban.html" %}
+{% from "_parcalar.html" import mesajlar %}
+{% from "yonetici/_il.html" import il_secici %}
+{% block yonetici %}
+<h1>📦 Ürünler</h1>
+{{ mesajlar(mesaj, hata) }}
+{% if bulut %}<p class="not">Sitede eklenen ürünler veritabanına kaydedilir (<span class="rozet db">sitede eklendi</span>).
+  Ekipteki bilgisayardaki pano bu ürünleri katalog dosyalarına taşıyabilir.</p>{% endif %}
+
+<div class="kutu">
+<h2 style="margin-top:0">Toplu ekle (Excel)</h2>
+<ol>
+  <li><a class="dugme" href="/yonetici/urunler/sablon.xlsx">⬇️ Excel şablonunu indir</a> — örnek satırlar, açıklama ve grup listesi içinde.</li>
+  <li>Her satıra bir ürün yazın: il, işletme/market, ürün, grup, birim, miktar, sıklık (market ürünlerinde mağaza).</li>
+  <li>Yükleyin. Bir satır hatalıysa hiçbiri eklenmez; hangi satırın neden hatalı olduğu yazılır.</li>
+</ol>
+<form method="post" action="/yonetici/urunler/excel" enctype="multipart/form-data" class="satir">
+  <div><label for="x_dosya">Excel dosyası</label><input id="x_dosya" type="file" name="dosya" accept=".xlsx,.csv" required></div>
+  <div><label for="x_ekleyen">Ekleyen (ad / rumuz)</label><input id="x_ekleyen" name="ekleyen"></div>
+  <button class="ana" type="submit">Yükle ve ekle</button>
+</form>
+</div>
+
+<div class="kutu">
+<h2 style="margin-top:0">Tek ürün ekle</h2>
+<form method="post" action="/yonetici/urunler/ekle">
+  <div class="alanlar">
+    <div><label for="u_il">İl</label><select id="u_il" name="il">{% for k, ad in il_secenekleri %}<option value="{{ k }}" {{ 'selected' if k == 'istanbul' else '' }}>{{ ad }}</option>{% endfor %}</select></div>
+    <div><label for="u_marka">İşletme / market (şubesiyle)</label><input id="u_marka" name="marka_isletme" placeholder="ör. Migros (Kızılay)" required></div>
+    <div><label for="u_urun">Ürün (marka, boy, gramaj)</label><input id="u_urun" name="urun" placeholder="ör. Pınar Süt 1 L" required></div>
+    <div><label for="u_grup">Grup</label><select id="u_grup" name="grup">{% for g in gruplar %}<option>{{ g }}</option>{% endfor %}</select></div>
+    <div><label for="u_birim">Birim</label><select id="u_birim" name="birim_turu">{% for b in birimler %}<option>{{ b }}</option>{% endfor %}</select></div>
+    <div><label for="u_miktar">Miktar</label><input id="u_miktar" name="birim_miktar" value="1" inputmode="decimal"></div>
+    <div><label for="u_siklik">Sıklık</label><select id="u_siklik" name="cekim_sikligi"><option value="haftalik">haftalık</option><option value="aylik">aylık</option></select></div>
+    <div><label for="u_magaza">Mağaza (yalnız market ürünleri)</label><select id="u_magaza" name="magaza"><option value="">—</option><option value="bim">BİM</option><option value="a101">A101</option><option value="sok">ŞOK</option><option value="migros">Migros</option><option value="carrefoursa">CarrefourSA</option></select></div>
+    <div><label for="u_baz">Baz fiyat (TL, isteğe bağlı)</label><input id="u_baz" name="baz_fiyat_tl" inputmode="decimal"></div>
+    <div><label for="u_ekleyen">Ekleyen</label><input id="u_ekleyen" name="ekleyen"></div>
+    <div class="genis"><label for="u_not">Not (nereden, hangi şube…)</label><input id="u_not" name="not"></div>
+  </div>
+  <p><button class="ana" type="submit">Ürünü ekle</button></p>
+</form>
+</div>
+
+<h2>Katalog</h2>
+{{ il_secici(il, il_secenekleri, "/yonetici/urunler") }}
+<form method="get" class="satir">
+  <input type="hidden" name="il" value="{{ il }}">
+  <div><label for="ara">Ara (ürün, marka, grup)</label><input id="ara" name="ara" value="{{ ara }}"></div>
+  <label style="color:inherit"><input type="checkbox" name="hepsi" value="1" {{ 'checked' if hepsi else '' }}> Pasifleri de göster</label>
+  <button type="submit">Listele</button>
+</form>
+<p class="not">{{ toplam }} ürün{% if toplam > satirlar|length %} (ilk {{ satirlar|length }} gösteriliyor; aramayı daraltın){% endif %}</p>
+<div class="tablo-kap"><table>
+  <tr><th></th><th>il</th><th>grup</th><th>işletme</th><th>ürün</th><th>miktar</th><th>veri</th><th>kod</th></tr>
+  {% for u in satirlar %}<tr><td>{{ '✅' if u.aktif else '⏸️' }}</td><td>{{ u.il }}</td><td>{{ u.grup }}</td><td>{{ u.isletme }}</td>
+    <td>{{ u.urun }}{% if u.veritabaninda %} <span class="rozet db">sitede eklendi</span>{% endif %}</td><td>{{ u.miktar }}</td>
+    <td>{{ 'elle' if u.platform == 'manuel' else u.platform }}</td><td class="not">{{ u.urun_id }}</td></tr>{% endfor %}
+</table></div>
+<details><summary>Ürünü aktif / pasif yap</summary>
+<form method="post" action="/yonetici/urunler/aktiflik" class="satir">
+  <div><label for="a_kod">Ürün kodu</label><input id="a_kod" name="urun_id" list="kodlar" required>
+    <datalist id="kodlar">{% for u in satirlar %}<option value="{{ u.urun_id }}">{% endfor %}</datalist></div>
+  <div><label for="a_hedef">Yeni durum</label><select id="a_hedef" name="hedef"><option value="pasif">pasif</option><option value="aktif">aktif</option></select></div>
+  <div><label for="a_neden">Neden (zorunlu)</label><input id="a_neden" name="neden" required></div>
+  <button type="submit">Uygula</button>
+</form>
+{% if bulut %}<p class="not">Sitede yalnız sitede eklenen ürünler aktif/pasif yapılabilir; diğerleri bilgisayardaki panodan.</p>{% endif %}
+</details>
+{% endblock %}

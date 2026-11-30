@@ -1,0 +1,37 @@
+{% extends "taban.html" %}
+{% from "_parcalar.html" import il_secici, bulten_kutusu, iller_bolumu %}
+{% block baslik %}{{ baslik }} · Öğrenci Enflasyon Masası{% endblock %}
+{% block icerik %}
+<h1>{{ baslik }}</h1>
+<p>{{ aciklama|safe }}</p>
+<p class="kunye">{{ kunye }}</p>
+{{ il_secici(il, "/" ~ sayfa) }}
+{% if not bulten %}
+  <div class="mesaj bilgi">{{ il.secili_ad }} için bu alanda henüz yayımlanmış bir değer yok; ilk fiyatlar girilip endeks yayımlanınca burada görünür.</div>
+{% else %}
+  {{ bulten_kutusu(bulten) }}
+  <p class="not">Gri kesikli çizgi: genel endeks (karşılaştırma için).</p>
+  {{ kartlar|safe }}
+  {% if tahmini %}<div class="mesaj uyari">Son dönemde bu alanda yeni fiyat yok; değer tahminidir ve veri gelince düzeltilir.</div>{% endif %}
+  {{ iller_bolumu("İllere göre " ~ baslik|lower, iller) }}
+  {% if gruplar %}
+    <h2>Gruplar</h2>
+    <div class="iki-b" style="grid-template-columns:1fr 1.5fr">
+      <div>{{ grup_liste|safe }}
+        <p class="not">Değişim: {{ donem_adi_kisa }}. “Tahmini”: o dönem grupta yeni fiyat yoktu; alanın diğer gruplarının değişimiyle yürütüldü.</p></div>
+      <div>
+        <form method="get" class="satir">
+          <input type="hidden" name="il" value="{{ il.secili }}">
+          <div><label for="grup">Grafikte gösterilecek grup</label>
+            <select id="grup" name="grup" onchange="this.form.submit()">
+              {% for g in gruplar %}<option value="{{ g }}" {{ 'selected' if g == secili_grup else '' }}>{{ g }}</option>{% endfor %}
+            </select></div>
+          <noscript><button type="submit">Göster</button></noscript>
+        </form>
+        <div class="grafik" data-spec="{{ grup_grafik }}"></div>
+        <p class="not">Gri kesikli çizgi: {{ baslik|lower }} endeksinin tamamı.</p>
+      </div>
+    </div>
+  {% endif %}
+{% endif %}
+{% endblock %}

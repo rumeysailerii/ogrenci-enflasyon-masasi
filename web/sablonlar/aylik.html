@@ -1,0 +1,18 @@
+{% extends "taban.html" %}
+{% from "_parcalar.html" import il_secici %}
+{% block baslik %}Aylık değişim · Öğrenci Enflasyon Masası{% endblock %}
+{% block icerik %}
+<h1>Aylık değişim</h1>
+<p class="kunye">{{ kunye }}</p>
+<p>Aylık endeks, ayın haftalık endekslerinin ortalamasıdır. Değişimler bir önceki aya ve geçen yılın aynı ayına göredir.</p>
+{{ il_secici(il, "/aylik") }}
+{% if satirlar %}
+  <div class="tablo-kap"><table>
+    <tr><th>ay</th><th>düzey</th><th>ad</th><th>aylık ort. endeks</th><th>aylık %</th><th>yıllık %</th></tr>
+    {% for r in satirlar %}<tr><td>{{ r.ay }}</td><td>{{ r.duzey }}</td><td>{{ r.ad }}</td><td class="s">{{ r.endeks }}</td><td class="s">{{ r.aylik }}</td><td class="s">{{ r.yillik }}</td></tr>{% endfor %}
+  </table></div>
+  {% if bos %}<p class="not">Aylık değişim ikinci aydan, yıllık değişim on üçüncü aydan itibaren hesaplanır.</p>{% endif %}
+{% else %}
+  <div class="mesaj bilgi">{{ il.secili_ad }} için henüz yayımlanmış bir değer yok; ilk fiyatlar girilip endeks yayımlanınca burada görünür.</div>
+{% endif %}
+{% endblock %}

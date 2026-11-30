@@ -1,0 +1,22 @@
+{% extends "taban.html" %}
+{% from "_parcalar.html" import il_secici, bulten_kutusu, iller_bolumu %}
+{% block icerik %}
+<h1>Öğrenci Enflasyon Masası</h1>
+<p>Üniversite öğrencilerinin her hafta ödediği fiyatları izleyen bağımsız endeks.</p>
+<p class="kunye">{{ kunye }}</p>
+{{ il_secici(il, "/") }}
+{% if not bulten %}
+  <div class="mesaj bilgi">{{ il.secili_ad }} için henüz yayımlanmış bir değer yok; ilk fiyatlar girilip endeks yayımlanınca burada görünür.</div>
+{% else %}
+  {{ bulten_kutusu(bulten) }}
+  {{ kartlar|safe }}
+  <h2>Alanlar birlikte</h2>
+  <div class="iki-b">
+    <div class="grafik" data-spec="{{ alanlar_grafik }}"></div>
+    <div>{{ alanlar_liste|safe }}<p class="not">Kira ayda bir güncellenir, değişimi aylıktır; diğerleri haftalıktır.</p></div>
+  </div>
+  {% if tahmini %}<p class="not">Tahmini: {{ tahmini|join(", ") }} — bu dönem yeni fiyat yoktu; veri gelince düzeltilir.</p>{% endif %}
+  {% if tek_hafta %}<p class="not">Şu an yalnızca baz haftası var; çizgiler ikinci haftadan itibaren oluşacak.</p>{% endif %}
+  {{ iller_bolumu("İllere göre genel endeks", iller) }}
+{% endif %}
+{% endblock %}

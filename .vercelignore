@@ -1,0 +1,10 @@
+# Siteye gerekmeyen dosyalar Vercel'e yüklenmez
+testler/
+veri/
+zamanlama/
+docs/
+.venv/
+**/__pycache__/
+*.db
+.env
+.env.*

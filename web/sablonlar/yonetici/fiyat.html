@@ -1,0 +1,78 @@
+{% extends "yonetici/_taban.html" %}
+{% from "_parcalar.html" import mesajlar %}
+{% from "yonetici/_il.html" import il_secici %}
+{% block yonetici %}
+<h1>✍️ Fiyat girişi</h1>
+<p>Otomatik çekilemeyen fiyatlar. Giren kişi ve kanıt (fotoğraf, PDF ya da bağlantı) zorunludur.</p>
+{{ mesajlar(mesaj, hata, uyari) }}
+{{ il_secici(il, il_secenekleri, "/yonetici/fiyat") }}
+
+<div class="kutu">
+<h2 style="margin-top:0">Tek tek</h2>
+{% if not urunler %}
+  <div class="mesaj bilgi">Bu ilde elle girilecek aktif ürün yok. Önce <a href="/yonetici/urunler">Ürünler</a> sayfasından ürün ekleyin.</div>
+{% else %}
+<form method="post" action="/yonetici/fiyat" enctype="multipart/form-data">
+  <input type="hidden" name="il" value="{{ il }}">
+  <div class="alanlar">
+    <div class="genis"><label for="urun_id">Ürün</label>
+      <select id="urun_id" name="urun_id" required>{% for k, ad in urunler %}<option value="{{ k }}">{{ ad }}</option>{% endfor %}</select></div>
+    <div><label for="tarih">Gözlem tarihi</label><input id="tarih" type="date" name="tarih" value="{{ bugun }}" max="{{ bugun }}" required></div>
+    <div><label for="raf">Ödenen fiyat (TL)</label><input id="raf" name="raf" inputmode="decimal" placeholder="ör. 15,50" required></div>
+    <div><label for="normal">Liste (üstü çizili) fiyat — indirim yoksa boş</label><input id="normal" name="normal" inputmode="decimal"></div>
+    <div><label for="miktar">Miktar — katalogdakiyle aynıysa boş</label><input id="miktar" name="miktar" inputmode="decimal"></div>
+    <div><label for="kisi">Giren kişi (ad / rumuz)</label><input id="kisi" name="kisi" required></div>
+    <div><label for="belge">Kanıt: fotoğraf veya PDF (en çok 4 MB)</label><input id="belge" type="file" name="belge" accept=".jpg,.jpeg,.png,.webp,.heic,.pdf"></div>
+    <div><label for="baglanti">…ya da kaynağın bağlantısı</label><input id="baglanti" name="baglanti" placeholder="https://"></div>
+    <div class="genis"><label for="notlar">Not (isteğe bağlı)</label><input id="notlar" name="notlar"></div>
+    <div class="genis"><label style="color:inherit"><input type="checkbox" name="uzerine" value="1"> Bu ürün için bu tarihte giriş varsa üzerine yaz (düzeltme)</label></div>
+  </div>
+  <p><button class="ana" type="submit">Kaydet</button></p>
+</form>
+{% endif %}
+</div>
+
+<div class="kutu">
+<h2 style="margin-top:0">Toplu (Excel)</h2>
+<ol>
+  <li><a class="dugme" href="/yonetici/fiyat/sablon.xlsx?il={{ il }}">⬇️ Excel şablonunu indir{% if il != 'tum' %} ({{ il_secenekleri|selectattr(0, 'equalto', il)|map(attribute=1)|first }}){% endif %}</a>
+    — seçili ilin ürünleri hazır gelir.</li>
+  <li>Fiyatını gördüğünüz satırlara <b>ödenen fiyatı</b> yazın (sarı sütunlar). Fiyatı boş satırlar atlanır.</li>
+  <li>Dosyayı aşağıdan yükleyin.</li>
+</ol>
+<form method="post" action="/yonetici/fiyat/toplu" enctype="multipart/form-data">
+  <input type="hidden" name="il" value="{{ il }}">
+  <div class="alanlar">
+    <div class="genis"><label for="dosya">Doldurulmuş Excel dosyası</label><input id="dosya" type="file" name="dosya" accept=".xlsx" required></div>
+    <div><label for="t_tarih">Tarih (tabloda boşsa)</label><input id="t_tarih" type="date" name="tarih" value="{{ bugun }}" max="{{ bugun }}"></div>
+    <div><label for="t_kisi">Giren kişi (tabloda boşsa)</label><input id="t_kisi" name="kisi"></div>
+    <div><label for="t_belge">Kanıt fotoğrafı / PDF (tabloda boşsa)</label><input id="t_belge" type="file" name="belge" accept=".jpg,.jpeg,.png,.webp,.heic,.pdf"></div>
+    <div><label for="t_baglanti">…ya da bağlantı</label><input id="t_baglanti" name="baglanti" placeholder="https://"></div>
+  </div>
+  <p><button class="ana" type="submit">Yükle ve kaydet</button></p>
+</form>
+{% if toplu_sonuc %}
+  <div class="tablo-kap"><table><tr><th>satır</th><th>ürün kodu</th><th>sonuç</th><th>açıklama</th></tr>
+  {% for r in toplu_sonuc %}<tr><td class="s">{{ r.satir }}</td><td>{{ r.urun_id }}</td><td>{{ 'kaydedildi' if r.sonuc == 'gecerli' else r.sonuc }}</td><td>{{ r.mesaj }}</td></tr>{% endfor %}
+  </table></div>
+{% endif %}
+</div>
+
+<h2>Son girişler</h2>
+{% if son %}
+<div class="tablo-kap"><table>
+  <tr><th>no</th><th>ürün</th><th>tarih</th><th>ödenen</th><th>liste</th><th>durum</th><th>giren</th><th>kanıt</th><th>not</th></tr>
+  {% for k in son %}<tr style="{{ 'opacity:.5;text-decoration:line-through' if k.gecersiz else '' }}">
+    <td class="s">{{ k.gozlem_id }}</td><td>{{ k.urun_id }}</td><td>{{ k.gozlem_tarihi }}</td>
+    <td class="s">{{ k.raf_fiyati }}</td><td class="s">{{ k.normal_fiyat }}</td><td>{{ k.durum }}</td><td>{{ k.giren_kisi }}</td>
+    <td>{% if (k.belge or '').startswith(db_belge) %}<a href="/yonetici/belge?belge={{ k.belge|urlencode }}">indir</a>{% else %}{{ (k.belge or '')[:40] }}{% endif %}</td>
+    <td>{{ k.notlar or '' }}</td></tr>{% endfor %}
+</table></div>
+<form method="post" action="/yonetici/fiyat/gecersiz" class="satir">
+  <div><label for="gid">Yanlış girişi geçersiz yap (silinmez) — gözlem no</label>
+    <select id="gid" name="gozlem_id">{% for k in son if not k.gecersiz %}<option value="{{ k.gozlem_id }}">{{ k.gozlem_id }} · {{ k.urun_id }}</option>{% endfor %}</select></div>
+  <div><label for="neden">Neden</label><input id="neden" name="neden" required></div>
+  <button type="submit">Geçersiz yap</button>
+</form>
+{% else %}<p class="not">Henüz elle giriş yok.</p>{% endif %}
+{% endblock %}

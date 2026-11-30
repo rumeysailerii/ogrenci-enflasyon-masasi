@@ -501,6 +501,9 @@ def calistir(proje: Path, test_dahil: bool = False, fiyat_alani: str | None = No
         for i in range(0, len(kayitlar), 1000):
             bag.execute(insert(vt.endeks_degerleri), kayitlar[i:i + 1000])
     rapor = proje / ayar["klasorler"]["raporlar"]
+    if _bulut():          # internetteki kopyada proje klasörü salt okunur: raporlar geçici klasöre
+        import tempfile
+        rapor = Path(tempfile.gettempdir()) / "enflasyon_raporlar"
     rapor.mkdir(parents=True, exist_ok=True)
     ek = "_liste" if alan == "normal_fiyat" else ""
     _csv(rapor / f"endeks_{hid}{ek}_haftalik.csv", satirlar)
@@ -533,6 +536,11 @@ def grup_ortalama_fiyatlari(proje: Path, koklar: dict[str, Dugum], seriler: dict
                 sonuc.append({"il": il, "grup": g.kod, "donem": h, "ortalama_birim_fiyat": round(pay / payda, 2),
                               "birim": etiket, "urun_sayisi": adet})
     return sonuc
+
+
+def _bulut() -> bool:
+    import os
+    return (os.environ.get("ENFLASYON_BULUT") or "").strip().lower() in ("1", "evet", "true", "yes")
 
 
 def _yuvarla(x):

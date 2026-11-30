@@ -1,0 +1,228 @@
+"""
+İnternet sitesi (web/, Vercel) testleri: sayfalar, yönetici girişi, Excel ile ürün ve fiyat girişi,
+yayımlama. Geçici SQLite veritabanıyla ve "internetteki kopya" kipinde (ENFLASYON_BULUT=1) çalışır;
+proje dosyalarına yazılmaz, sitelere istek atılmaz.
+"""
+import io
+from datetime import date
+from pathlib import Path
+
+import pandas as pd
+import pytest
+from sqlalchemy import insert, select
+
+from enflasyon import veritabani as vt
+from enflasyon import yetki
+from enflasyon import yonetim as y
+from enflasyon.katalog import ayarlari_oku, onbellek_temizle, urunleri_oku
+
+PROJE = Path(__file__).resolve().parent.parent
+SIFRE = "deneme-sifresi-123"
+ONCEKI = date.fromordinal(date.today().toordinal() - 2)       # Excel'e yazılan geçmiş tarih
+
+
+@pytest.fixture
+def site(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from web import okur
+    adres = f"sqlite:///{tmp_path / 'site.db'}"
+    m = vt.baglan(adres)
+    with m.begin() as b:                     # yayımlanmış bir hesaplama: İstanbul + tüm iller
+        for il in ("istanbul", "tum"):
+            for donem, deger in (("2026-W48", 100.0), ("2026-W49", 102.0)):
+                for seviye, kod in (("genel", "GENEL"), ("alt_kategori", "market_gida"), ("grup", "Süt"),
+                                    ("anket_kategorisi", "yemek")):
+                    b.execute(insert(vt.endeks_degerleri).values(
+                        hesaplama_id=1, il=il, seviye=seviye, kod=kod, donem=donem, endeks=deger, gozlem_sayisi=3,
+                        hesaplama_zamani="2026-12-01T10:00:00+03:00", yontem_surumu="v2|raf_fiyati|test_dahil=0",
+                        durum="baz" if donem == "2026-W48" else "hesaplandi"))
+    for ad, deger in {"ENFLASYON_DB_ADRES": adres, "ENFLASYON_OKUR_DB_ADRES": adres, "ENFLASYON_BULUT": "1",
+                      "ENFLASYON_YONETICI_SIFRE_OZETI": yetki.ozet_uret(SIFRE)}.items():
+        monkeypatch.setenv(ad, deger)
+    monkeypatch.delenv("ENFLASYON_YONETICI_KAPALI", raising=False)
+    okur.onbellegi_temizle()
+    onbellek_temizle()
+    from web.uygulama import app
+    yield TestClient(app)
+    okur.onbellegi_temizle()
+    onbellek_temizle()
+
+
+def _giris(c):
+    r = c.post("/yonetici/giris", data={"sifre": SIFRE}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/yonetici/kilavuz"
+    c.cookies.set("em_yonetici", r.cookies.get("em_yonetici"))
+    return c
+
+
+# --- Herkese açık sayfalar -------------------------------------------------------
+@pytest.mark.parametrize("yol", ["/", "/?il=ankara", "/kira", "/disarida", "/market", "/market?il=izmir", "/kategoriler",
+                                 "/aylik", "/yontem", "/indir", "/indir/haftalik.csv"])
+def test_okur_sayfalari_acilir(site, yol):
+    r = site.get(yol)
+    assert r.status_code == 200 and "Traceback" not in r.text
+
+
+def test_genel_bakis_il_secici_ve_okunur_tarih(site):
+    t = site.get("/").text
+    for ad in ("Tüm iller", "İstanbul", "Ankara", "İzmir"):          # veri olmasa da her il seçilebilir
+        assert f">{ad}</a>" in t
+    assert "yalnız bu ilin verisi" not in t
+    assert "102,00" in t and "30 Kas – 6 Ara 2026" in t and "23–29 Kasım 2026" in t
+    assert "2026-W49" not in t.split("data-spec")[0]                  # metinde hafta kodu yok
+    assert "Ankara için henüz yayımlanmış bir değer yok" in site.get("/?il=ankara").text
+
+
+def test_aylik_tabloda_ay_adi(site):
+    t = site.get("/aylik").text
+    assert "Aralık 2026" in t and "Kasım 2026" in t
+
+
+# --- Yönetici girişi -----------------------------------------------------------
+def test_yonetici_sifre_ister(site):
+    assert site.get("/yonetici/fiyat", follow_redirects=False).status_code == 303
+    assert site.post("/yonetici/giris", data={"sifre": "yanlis-sifre"}).status_code == 401
+    c = _giris(site)
+    t = c.get("/yonetici/kilavuz").text
+    assert "Kısa kullanma kılavuzu" in t and "Onay bekleyen" not in t
+    site.cookies.set("em_yonetici", "9999999999.sahte")
+    assert site.get("/yonetici", follow_redirects=False).status_code == 303
+
+
+def test_yonetici_kapaliysa_404(site, monkeypatch):
+    monkeypatch.setenv("ENFLASYON_YONETICI_KAPALI", "1")
+    assert site.get("/yonetici/giris").status_code == 404
+    assert "Yönetici girişi" not in site.get("/").text
+
+
+def test_oturum_cerezi():
+    from web.oturum import cerez_gecerli, cerez_uret
+    c = cerez_uret("ozet-a", simdi=1000)
+    assert cerez_gecerli(c, "ozet-a", simdi=1001)
+    assert not cerez_gecerli(c, "ozet-b", simdi=1001)                  # şifre değişti: oturum kapanır
+    assert not cerez_gecerli(c, "ozet-a", simdi=1000 + 13 * 3600)       # süresi doldu
+
+
+# --- Ürün ekleme (Excel) — sitede veritabanına yazılır -----------------------------
+def _excel(df: pd.DataFrame) -> bytes:
+    b = io.BytesIO()
+    df.to_excel(b, index=False)
+    return b.getvalue()
+
+
+URUN_TABLOSU = pd.DataFrame([
+    ["Ankara", "Migros (Kızılay)", "Pınar Süt 1 L", "Süt", "ml", "1000", "haftalık", "migros", "", ""],
+    ["Ankara", "ODTÜ Kantini", "Çay (ince belli)", "Çay ve soğuk içecek", "porsiyon", "1", "haftalık", "", "12,5", ""],
+], columns=y.SABLON_SUTUNLARI)
+
+
+def test_excel_ile_urun_ekleme_veritabanina(site):
+    c = _giris(site)
+    r = c.post("/yonetici/urunler/excel", data={"ekleyen": "test"},
+               files={"dosya": ("urunler.xlsx", _excel(URUN_TABLOSU), "application/octet-stream")})
+    assert r.status_code == 200 and "2 ürün eklendi" in r.text, r.text[-2000:]
+    katalog = {u["urun_id"]: u for u in urunleri_oku(PROJE, ayarlari_oku(PROJE))}
+    sut = katalog["migros_kizilay__pinar_sut_1_l_ankara"]
+    assert sut["il"] == "ankara" and sut["anket_kategorisi"] == "yemek" and sut["magaza"] == "migros"
+    assert sut["_veritabaninda"] == "1" and sut["cekim_sikligi"] == "haftalik"
+    assert katalog["odtu_kantini__cay_ince_belli_ankara"]["baz_fiyat_tl"] == "12.50"
+    assert "pinar_sut_1_l_ankara" not in (PROJE / "config/katalog/market.csv").read_text(encoding="utf-8-sig")
+    # Aynı tablo yeniden: kimlikler zaten var -> hiçbiri eklenmez
+    r = c.post("/yonetici/urunler/excel", files={"dosya": ("urunler.xlsx", _excel(URUN_TABLOSU), "x")})
+    assert "Hiçbir ürün eklenmedi" in r.text and "Satır 1" in r.text and "Satır 2" in r.text
+    # Sitede eklenen ürün pasif yapılabilir
+    r = c.post("/yonetici/urunler/aktiflik", data={"urun_id": "migros_kizilay__pinar_sut_1_l_ankara", "hedef": "pasif",
+                                                     "neden": "deneme"})
+    assert "pasif yapıldı" in r.text
+    onbellek_temizle()
+    katalog = {u["urun_id"]: u for u in urunleri_oku(PROJE, ayarlari_oku(PROJE))}
+    assert katalog["migros_kizilay__pinar_sut_1_l_ankara"]["aktif"] == "hayır"
+
+
+def test_hatali_satir_varsa_hicbiri_eklenmez(site):
+    c = _giris(site)
+    tablo = URUN_TABLOSU.copy()
+    tablo.loc[1, "grup"] = "Olmayan grup"
+    tablo.loc[0, "il"] = "Bursa"
+    r = c.post("/yonetici/urunler/excel", files={"dosya": ("u.xlsx", _excel(tablo), "x")})
+    assert "Satır 1: Geçersiz il" in r.text and "Satır 2: &#39;Olmayan grup&#39; grubu tanımlı değil" in r.text
+    assert not any(u["urun_id"].endswith("_ankara") for u in urunleri_oku(PROJE, ayarlari_oku(PROJE)))
+
+
+def test_urun_sablonu_geri_yuklenebilir(site):
+    c = _giris(site)
+    sablon = c.get("/yonetici/urunler/sablon.xlsx").content
+    satirlar = y.urun_tablosu_oku(sablon, "sablon.xlsx")
+    assert len(satirlar) == 3 and satirlar[0]["il"] == "Ankara" and satirlar[2]["cekim_sikligi"] == "aylık"
+
+
+def test_tek_urun_ekleme_sitede(site):
+    c = _giris(site)
+    r = c.post("/yonetici/urunler/ekle", data={"il": "izmir", "marka_isletme": "Ege Ü. Yemekhanesi",
+                                               "urun": "Öğle yemeği", "grup": "Yemekhane", "birim_turu": "porsiyon",
+                                               "birim_miktar": "1", "cekim_sikligi": "haftalik"})
+    assert "Eklendi: ege_u_yemekhanesi__ogle_yemegi_izmir" in r.text
+
+
+# --- Fiyat girişi ---------------------------------------------------------------
+def _ankara_urunleri(c):
+    c.post("/yonetici/urunler/excel", files={"dosya": ("u.xlsx", _excel(URUN_TABLOSU), "x")})
+
+
+def test_tek_fiyat_girisi_ve_kanit_veritabaninda(site):
+    c = _giris(site)
+    _ankara_urunleri(c)
+    r = c.post("/yonetici/fiyat", data={"urun_id": "odtu_kantini__cay_ince_belli_ankara", "tarih": date.today().isoformat(),
+                                        "raf": "13,00", "kisi": "Ayşe", "il": "ankara"},
+               files={"belge": ("raf.jpg", b"\xff\xd8sahte-foto", "image/jpeg")})
+    assert "Kaydedildi" in r.text, r.text[-1500:]
+    with vt.baglan(vt.veritabani_adresi(PROJE, ayarlari_oku(PROJE))).connect() as b:
+        g = b.execute(select(vt.fiyat_gozlemleri).where(
+            vt.fiyat_gozlemleri.c.urun_id == "odtu_kantini__cay_ince_belli_ankara")
+            .where(vt.fiyat_gozlemleri.c.veri_kaynagi == "manuel")).mappings().one()
+        assert float(g["raf_fiyati"]) == 13.0 and g["belge"].startswith("db:belgeler/")
+        assert b.execute(select(vt.belgeler.c.icerik)).scalar() == b"\xff\xd8sahte-foto"
+
+
+def test_excel_ile_toplu_fiyat_girisi(site):
+    c = _giris(site)
+    _ankara_urunleri(c)
+    sablon = pd.read_excel(io.BytesIO(c.get("/yonetici/fiyat/sablon.xlsx?il=ankara").content), dtype=object)
+    assert set(sablon["ürün kodu"]) >= {"migros_kizilay__pinar_sut_1_l_ankara", "odtu_kantini__cay_ince_belli_ankara"}
+    assert all(sablon["il"].isin(["Ankara", "Tüm iller"]))
+    sablon.loc[sablon["ürün kodu"] == "migros_kizilay__pinar_sut_1_l_ankara", "ödenen fiyat"] = "42,50"
+    sablon.loc[sablon["ürün kodu"] == "odtu_kantini__cay_ince_belli_ankara", ["ödenen fiyat", "tarih"]] = ["14", ONCEKI.strftime("%d.%m.%Y")]
+    r = c.post("/yonetici/fiyat/toplu", data={"tarih": date.today().isoformat(), "kisi": "Ali",
+                                              "baglanti": "https://ornek.com/fiyat", "il": "ankara"},
+               files={"dosya": ("fiyat.xlsx", _excel(sablon), "x")})
+    assert "2 fiyat kaydedildi" in r.text, r.text[-2500:]
+    with vt.baglan(vt.veritabani_adresi(PROJE, ayarlari_oku(PROJE))).connect() as b:
+        g = {r_["urun_id"]: r_ for r_ in b.execute(select(vt.fiyat_gozlemleri).where(
+            vt.fiyat_gozlemleri.c.veri_kaynagi == "manuel")).mappings()}
+    assert float(g["migros_kizilay__pinar_sut_1_l_ankara"]["raf_fiyati"]) == 42.5
+    assert g["migros_kizilay__pinar_sut_1_l_ankara"]["durum"] == "gecerli"            # şablondaki "1000 ml" = katalog miktarı
+    assert g["odtu_kantini__cay_ince_belli_ankara"]["gozlem_tarihi"] == ONCEKI.isoformat()
+    assert g["migros_kizilay__pinar_sut_1_l_ankara"]["giren_kisi"] == "Ali"
+
+
+def test_toplu_fiyat_hatali_satir_raporlanir(site):
+    c = _giris(site)
+    tablo = pd.DataFrame([["olmayan__urun", "", "", "", "", "", "", "10", "", "X", "kanıt", ""]],
+                         columns=y.FIYAT_SABLON_SUTUNLARI)
+    r = c.post("/yonetici/fiyat/toplu", data={"tarih": date.today().isoformat()},
+               files={"dosya": ("f.xlsx", _excel(tablo), "x")})
+    assert "0/1 satır kaydedildi" in r.text and "Katalogda böyle bir ürün yok" in r.text
+
+
+# --- Eksik veri ve yayımlama --------------------------------------------------------
+def test_eksik_veri_ve_yayimla(site):
+    c = _giris(site)
+    _ankara_urunleri(c)
+    t = c.get("/yonetici/eksik?il=ankara&manuel=1").text
+    assert "Pınar Süt 1 L" in t and "Bu hafta · " in t
+    t = c.get("/yonetici/yayimla").text
+    assert "Endeksi hesapla ve yayımla" in t
+    r = c.post("/yonetici/yayimla")
+    assert r.status_code == 200 and "Yayımlandı: hesaplama no 2" in r.text
+    assert c.get("/yonetici/excel").status_code == 200

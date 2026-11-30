@@ -1,0 +1,41 @@
+{% extends "taban.html" %}
+{% block baslik %}Yöntem · Öğrenci Enflasyon Masası{% endblock %}
+{% block icerik %}
+<h1>Yöntem</h1>
+<p><b>Ne ölçüyoruz?</b> Bir üniversite öğrencisinin düzenli harcadığı ürün ve hizmetlerin fiyatlarındaki değişimi:
+  yemek (restoran, kafe, market), barınma (kira), ulaşım, sosyal yaşam ve kişisel bakım.</p>
+<p><b>Hangi fiyat?</b> Öğrencinin <b>ödediği</b> fiyat. Herkese açık indirimler dahildir; kupon, üyelik kartı,
+  “sepette X TL indirim” gibi koşullu indirimler dahil değildir. Fiyatlar birim fiyata çevrilir (TL/kg, TL/L, TL/adet,
+  TL/porsiyon, kirada TL/m²); paket küçülürse bu da fiyat artışı olarak görünür.</p>
+<p><b>Nasıl hesaplıyoruz?</b></p>
+<ol>
+  <li>Her hafta her ürünün fiyatı bir önceki haftayla karşılaştırılır.</li>
+  <li>Aynı gruptaki ürünlerin (ör. bütün marketlerdeki süt) değişimlerinin ağırlıklı <b>geometrik ortalaması</b> grubun
+    haftalık değişimidir (<i>Jevons</i>). Her mağazanın ürünü kendi geçmişiyle karşılaştırılır; farklı markalar birbiriyle
+    karşılaştırılmaz.</li>
+  <li>Gruplar, alt kategoriler ve kategoriler sabit ağırlıklarla birleştirilir (<i>Laspeyres</i>). Ağırlıklar öğrencilerin
+    harcama payını yansıtır.</li>
+  <li><b>Baz:</b> 2026'nın 48. haftası (23–29 Kasım) = 100. Endeks 104 ise fiyatlar bazdan bu yana ortalama %4 artmıştır.</li>
+</ol>
+<p><b>Bir fiyat eksikse?</b> O hafta fiyatı alınamayan ürünün fiyatı, aynı gruptaki diğer ürünlerin değişimiyle en fazla
+  3 hafta tahmin edilir; ürün geri gelince gerçek fiyatıyla düzeltilir. Bir kategoride o hafta hiç veri yoksa “tahmini”
+  olarak işaretlenir. Geç gelen veriler (ör. aylık kira) sonraki hesaplamada son haftaları düzeltebilir; bu yüzden her
+  yayımın bir <b>hesaplama numarası</b> vardır.</p>
+<p><b>Aylık ve yıllık değişim:</b> Ayın haftalık endekslerinin ortalaması alınır ve önceki aya / geçen yılın aynı ayına
+  göre karşılaştırılır.</p>
+<p><b>İller:</b> Endeks <b>İstanbul, Ankara ve İzmir</b> için ayrı ayrı hesaplanır. Her ilin endeksi o ildeki restoranların,
+  marketlerin ve kampüs çevresi kiraların fiyatlarıyla hesaplanır; her ilde aynı fiyatla satılan ürünler (ör. dijital
+  abonelikler) her ilin endeksine girer. <b>Tüm iller</b> serisi, illerin endekslerinin sabit il ağırlıklarıyla
+  ortalamasıdır. Bir ilin ölçümü sonradan başladıysa o il, katıldığı haftadan sonraki değişimleriyle hesaba girer; seride
+  yapay sıçrama olmaz. İllerin endeksleri fiyat <i>düzeyini</i> değil, bazdan bu yana <i>değişimi</i> gösterir: Ankara'nın
+  endeksinin İstanbul'unkinden yüksek olması Ankara'nın daha pahalı olduğu anlamına gelmez, fiyatların orada daha çok
+  arttığı anlamına gelir.</p>
+<h2>Veri kaynakları</h2>
+<ul>
+  <li><b>Restoran ve kafe menüleri:</b> Yemeksepeti, Trendyol Go ve işletmelerin kendi siteleri</li>
+  <li><b>Market:</b> Migros ve ŞOK siteleri; BİM, A101 ve CarrefourSA için gönüllülerin kanıtlı (ekran görüntüsü/fotoğraf) girişi</li>
+  <li><b>Kira:</b> üniversite kampüsleri çevresindeki mahallelerin kiralık ilan m² fiyatı (aylık). Bunlar <i>istenen</i> ilan
+    fiyatlarıdır, gerçekleşen sözleşme kirası değildir.</li>
+  <li>Siteler kibarca (istekler arasında 45–90 saniye) ve robots.txt kurallarına uyularak okunur; bot korumaları aşılmaz.</li>
+</ul>
+{% endblock %}

@@ -256,6 +256,122 @@ def manuel_csv_yukle(proje: Path, icerik: bytes | str) -> list[dict]:
     return sonuclar
 
 
+# Toplu fiyat girişi Excel'i: sütun başlıkları (Türkçe) -> alan
+FIYAT_BASLIKLARI = {
+    "ürün kodu": "urun_id", "urun_id": "urun_id", "urun kodu": "urun_id",
+    "tarih": "gozlem_tarihi", "gözlem tarihi": "gozlem_tarihi", "gozlem_tarihi": "gozlem_tarihi",
+    "ödenen fiyat": "raf_fiyati", "ödenen fiyat (tl)": "raf_fiyati", "raf_fiyati": "raf_fiyati", "fiyat": "raf_fiyati",
+    "liste fiyatı": "normal_fiyat", "liste fiyatı (üstü çizili)": "normal_fiyat", "normal_fiyat": "normal_fiyat",
+    "miktar": "miktar", "giren kişi": "giren_kisi", "giren_kisi": "giren_kisi",
+    "kanıt": "belge", "kanıt (bağlantı ya da açıklama)": "belge", "belge": "belge", "not": "notlar", "notlar": "notlar",
+}
+FIYAT_SABLON_SUTUNLARI = ["ürün kodu", "il", "grup", "işletme / market", "ürün", "miktar", "tarih", "ödenen fiyat",
+                          "liste fiyatı (üstü çizili)", "giren kişi", "kanıt (bağlantı ya da açıklama)", "not"]
+
+
+def manuel_excel_sablonu(proje: Path, il: str | None = None) -> bytes:
+    """Toplu fiyat girişi şablonu: seçilen ilin elle girilecek ürünleri hazır yazılıdır;
+    kullanıcı yalnızca tarih ve fiyat sütunlarını doldurur."""
+    import pandas as pd
+    from openpyxl.styles import Font, PatternFill
+
+    from .katalog import il_adi, ilde_mi, urun_ili
+    ayar = ayarlari_oku(proje)
+    urunler = sorted((u for u in manuel_girilecek_urunler(proje) if il in (None, "", TUM_ILLER) or ilde_mi(u, il)),
+                     key=lambda u: (urun_ili(u), u["grup"], u["marka_isletme"], u["urun"]))
+    df = pd.DataFrame([[u["urun_id"], il_adi(ayar, urun_ili(u)), u["grup"], u["marka_isletme"], u["urun"],
+                        f"{u['birim_miktar']} {u['birim_turu']}", "", None, None, "", "", ""] for u in urunler],
+                      columns=FIYAT_SABLON_SUTUNLARI)
+    aciklama = pd.DataFrame([
+        ("Ne yapılır?", "Fiyatını gördüğünüz ürünlerin satırına tarih ve ödenen fiyatı yazın. Fiyatı boş "
+                        "satırlar atlanır; silmenize gerek yok."),
+        ("tarih", "Fiyatı gördüğünüz gün (ör. 24.11.2026). Boşsa yükleme formundaki tarih kullanılır."),
+        ("ödenen fiyat", "Öğrencinin ödeyeceği fiyat, TL (ör. 42,50). İndirim varsa indirimli fiyat."),
+        ("liste fiyatı", "Yalnız indirim varsa üstü çizili fiyat; yoksa boş."),
+        ("miktar", "Paket katalogdakinden farklıysa (ör. 500 g yerine 450 g) yeni miktarı yazın; "
+                   "o zaman fiyat 'ürün değişti' sayılır. Aynıysa dokunmayın."),
+        ("giren kişi / kanıt", "Boşsa yükleme formunda yazdığınız ad ve yüklediğiniz fotoğraf kullanılır."),
+        ("ürün kodu", "Değiştirmeyin: ürünü tanımlar."),
+    ], columns=["", "açıklama"])
+    tampon = io.BytesIO()
+    with pd.ExcelWriter(tampon, engine="openpyxl") as yaz:
+        df.to_excel(yaz, sheet_name="Fiyatlar", index=False)
+        aciklama.to_excel(yaz, sheet_name="Nasıl doldurulur", index=False)
+        sayfa = yaz.book["Fiyatlar"]
+        sayfa.freeze_panes = "B2"
+        sari = PatternFill("solid", fgColor="FFF4CC")
+        for sutun in sayfa.columns:
+            baslik = sutun[0].value
+            genislik = max((len(str(h.value)) for h in sutun if h.value is not None), default=8)
+            sayfa.column_dimensions[sutun[0].column_letter].width = min(max(12, genislik + 2), 55)
+            if baslik in ("tarih", "ödenen fiyat", "liste fiyatı (üstü çizili)", "giren kişi",
+                          "kanıt (bağlantı ya da açıklama)", "not"):
+                for h in sutun:
+                    h.fill = sari
+            sutun[0].font = Font(bold=True)
+        sayfa.column_dimensions["A"].hidden = False
+        yaz.book["Nasıl doldurulur"].column_dimensions["B"].width = 100
+    return tampon.getvalue()
+
+
+def _tarih_coz(deger) -> date | None:
+    """Excel tarihi, '24.11.2026', '24/11/2026' ya da '2026-11-24' -> date."""
+    from datetime import datetime
+    if deger is None or (isinstance(deger, float) and deger != deger) or str(deger).strip() in ("", "NaT", "nan"):
+        return None
+    if hasattr(deger, "date") and not isinstance(deger, str):
+        return deger.date() if hasattr(deger, "hour") else deger
+    metin = str(deger).strip().split(" ")[0]
+    for bicim in ("%Y-%m-%d", "%d.%m.%Y", "%d/%m/%Y", "%d-%m-%Y", "%d.%m.%y"):
+        try:
+            return datetime.strptime(metin, bicim).date()
+        except ValueError:
+            pass
+    raise GirisHatasi(f"tarih anlaşılamadı: '{deger}' (ör. 24.11.2026)")
+
+
+def manuel_tablo_yukle(proje: Path, icerik: bytes, dosya_adi: str = "", varsayilan_tarih: date | None = None,
+                       varsayilan_kisi: str = "", varsayilan_belge: str = "") -> list[dict]:
+    """Toplu fiyat girişi: Excel (.xlsx) ya da eski CSV şablonu. Ödenen fiyatı boş satırlar atlanır;
+    her satır ayrı kaydedilir, hatalı satırlar nedeniyle raporlanır."""
+    import pandas as pd
+    if not (dosya_adi or "").lower().endswith((".xlsx", ".xlsm", ".xls")):
+        return manuel_csv_yukle(proje, icerik)
+    try:
+        df = pd.read_excel(io.BytesIO(icerik), sheet_name=0, dtype=object)
+    except Exception as e:
+        raise GirisHatasi(f"Excel dosyası okunamadı ({type(e).__name__}). Sayfadaki şablonu kullanın.") from None
+    sutunlar = {c: FIYAT_BASLIKLARI[str(c).strip().lower()] for c in df.columns
+                if str(c).strip().lower() in FIYAT_BASLIKLARI}
+    if not {"urun_id", "raf_fiyati"} <= set(sutunlar.values()):
+        raise GirisHatasi("Tabloda 'ürün kodu' ve 'ödenen fiyat' sütunları yok. Sayfadaki şablonu indirip kullanın.")
+    df = df.rename(columns=sutunlar)
+    sonuclar = []
+    for no, (_, r) in enumerate(df.iterrows(), start=2):
+        def al(k):
+            v = r.get(k)
+            return "" if v is None or (isinstance(v, float) and v != v) else str(v).strip()
+        if not al("raf_fiyati"):
+            continue                       # fiyatı girilmemiş satır: atlanır
+        uid = al("urun_id")
+        try:
+            tarih = _tarih_coz(r.get("gozlem_tarihi")) or varsayilan_tarih
+            if tarih is None:
+                raise GirisHatasi("tarih boş (satıra ya da yükleme formuna tarih yazın)")
+            miktar = al("miktar").split(" ")[0] if "miktar" in df else ""
+            # şablondaki "1000 ml" gibi değer katalogdakiyle aynıysa miktar girilmemiş sayılır
+            r_ = manuel_gozlem_ekle(proje, uid, tarih, al("raf_fiyati"), al("normal_fiyat"), miktar,
+                                    al("giren_kisi") or varsayilan_kisi, al("belge") or varsayilan_belge,
+                                    al("notlar"))
+            sonuclar.append({"satir": no, "urun_id": uid, "sonuc": r_["durum"],
+                             "mesaj": " ".join(r_["mesajlar"]) or "kaydedildi"})
+        except GirisHatasi as e:
+            sonuclar.append({"satir": no, "urun_id": uid, "sonuc": "HATA", "mesaj": str(e)})
+    if not sonuclar:
+        raise GirisHatasi("Tabloda fiyatı yazılmış satır yok.")
+    return sonuclar
+
+
 def son_manuel_girisler(proje: Path, adet: int = 50) -> list[dict]:
     ayar = ayarlari_oku(proje)
     g = vt.fiyat_gozlemleri
@@ -468,62 +584,303 @@ def urun_kimligi_oner(marka: str, urun: str, il: str | None = None) -> str:
     return f"{_slug(marka)}__{_slug(urun)}{ek}"
 
 
-def urun_ekle(proje: Path, katalog_dosyasi: str, satir: dict) -> str:
-    """Kataloğa yeni ürün ekler (çoğunlukla manuel ürünler: simit, çay, KYK ...)."""
-    _dosya_degisikligi_izni(proje)
-    ayar = ayarlari_oku(proje)
-    if katalog_dosyasi not in ayar["katalog_dosyalari"]:
-        raise GirisHatasi(f"Bilinmeyen katalog dosyası: {katalog_dosyasi}")
-    for alan in ("marka_isletme", "urun", "il", "anket_kategorisi", "grup", "birim_turu", "birim_miktar",
-                 "cekim_sikligi"):
-        if not str(satir.get(alan) or "").strip():
-            raise GirisHatasi(f"'{alan}' alanı boş bırakılamaz.")
+# Ürün tablosu (Excel/CSV) başlıkları: Türkçe başlıklar da kabul edilir
+URUN_BASLIKLARI = {
+    "il": "il", "sehir": "il", "şehir": "il",
+    "isletme": "marka_isletme", "işletme": "marka_isletme", "marka_isletme": "marka_isletme", "marka": "marka_isletme",
+    "market": "marka_isletme", "isletme / market": "marka_isletme", "işletme / market": "marka_isletme",
+    "urun": "urun", "ürün": "urun", "grup": "grup",
+    "birim": "birim_turu", "birim_turu": "birim_turu", "birim türü": "birim_turu",
+    "miktar": "birim_miktar", "birim_miktar": "birim_miktar", "birim miktar": "birim_miktar",
+    "siklik": "cekim_sikligi", "sıklık": "cekim_sikligi", "cekim_sikligi": "cekim_sikligi",
+    "magaza": "magaza", "mağaza": "magaza", "agirlik": "agirlik", "ağırlık": "agirlik",
+    "baz fiyat": "baz_fiyat_tl", "baz_fiyat_tl": "baz_fiyat_tl", "baz fiyat (tl)": "baz_fiyat_tl",
+    "baz tarih": "baz_tarih", "baz_tarih": "baz_tarih", "not": "not", "aciklama": "not", "açıklama": "not",
+    "baglanti": "kaynak_url", "bağlantı": "kaynak_url", "kaynak_url": "kaynak_url", "urun_id": "urun_id",
+    "aktif": "aktif",
+}
+SABLON_SUTUNLARI = ["il", "işletme / market", "ürün", "grup", "birim", "miktar", "sıklık", "mağaza",
+                    "baz fiyat", "not"]
+_SIKLIK_ADLARI = {"haftalık": "haftalik", "haftalik": "haftalik", "aylık": "aylik", "aylik": "aylik"}
+# Ürünün yazılacağı katalog dosyası (sitede eklenince yalnız bilgi amaçlıdır)
+_KATEGORI_DOSYASI = {"yemek": "config/katalog/yeme_icme_manuel.csv", "barinma": "config/katalog/barinma.csv",
+                     "ulasim": "config/katalog/ulasim.csv", "sosyal_yasam": "config/katalog/egitim_dijital_sosyal.csv",
+                     "saglik": "config/katalog/market.csv"}
+
+
+def _il_kodu(ayar: dict, deger: str) -> str:
+    """'İstanbul', 'ankara', 'Tüm iller' -> istanbul / ankara / tum"""
+    from .eslestirme import normalize
+    d = normalize(deger or "").replace(" ", "")
+    for kod, bilgi in iller(ayar).items():
+        if d in (normalize(kod).replace(" ", ""), normalize(bilgi["ad"]).replace(" ", "")):
+            return kod
+    if d in ("tum", "tumiller", "hepsi", "hepsiiller"):
+        return TUM_ILLER
+    return (deger or "").strip().lower()
+
+
+def _katalog_dosyasi_sec(ayar: dict, satir: dict, market: set[str]) -> str:
+    istenen = (satir.get("katalog_dosyasi") or "").strip()
+    if istenen:
+        if istenen not in ayar["katalog_dosyalari"]:
+            raise GirisHatasi(f"Bilinmeyen katalog dosyası: {istenen}")
+        return istenen
+    if (satir.get("magaza") or "").strip() or satir["grup"] in market:
+        aday = "config/katalog/market.csv"
+    else:
+        aday = _KATEGORI_DOSYASI.get(satir["anket_kategorisi"], "")
+    return aday if aday in ayar["katalog_dosyalari"] else ayar["katalog_dosyalari"][0]
+
+
+def _urun_satiri_hazirla(ayar: dict, satir: dict, gruplar_: dict[str, dict], market: set[str]) -> tuple[str, dict]:
+    """Kullanıcının girdiği satırı denetleyip katalog satırına çevirir. Döndürür: (katalog dosyası, satır)."""
+    satir = {k: ("" if v is None else str(v).strip()) for k, v in satir.items()}
+    satir["il"] = _il_kodu(ayar, satir.get("il", ""))
+    if satir.get("grup") and not satir.get("anket_kategorisi"):
+        g = gruplar_.get(satir["grup"])
+        if g is None:
+            raise GirisHatasi(f"'{satir['grup']}' grubu tanımlı değil (gruplar: config/gruplar.csv).")
+        satir["anket_kategorisi"] = g["anket_kategorisi"]
+    satir["birim_turu"] = satir.get("birim_turu", "").lower()
+    satir["cekim_sikligi"] = _SIKLIK_ADLARI.get(satir.get("cekim_sikligi", "").lower(),
+                                                 satir.get("cekim_sikligi", "").lower())
+    satir["magaza"] = satir.get("magaza", "").lower().replace("ş", "s").replace("ı", "i").replace("i̇", "i")
+    for alan, ad in (("marka_isletme", "işletme / market"), ("urun", "ürün"), ("il", "il"), ("grup", "grup"),
+                     ("anket_kategorisi", "kategori"), ("birim_turu", "birim"), ("birim_miktar", "miktar"),
+                     ("cekim_sikligi", "sıklık")):
+        if not satir.get(alan):
+            raise GirisHatasi(f"'{ad}' alanı boş bırakılamaz ({alan}).")
     if satir["il"] not in [*iller(ayar), TUM_ILLER]:
-        raise GirisHatasi(f"Geçersiz il: {satir['il']}")
+        raise GirisHatasi(f"Geçersiz il: {satir['il']} (İstanbul, Ankara, İzmir ya da 'Tüm iller').")
     if satir["anket_kategorisi"] not in ANKET_KATEGORILERI:
         raise GirisHatasi("Geçersiz anket kategorisi.")
-    if satir["birim_turu"] not in BIRIM_TURLERI or satir["cekim_sikligi"] not in SIKLIKLAR:
-        raise GirisHatasi("Geçersiz birim türü ya da çekim sıklığı.")
+    if satir["birim_turu"] not in BIRIM_TURLERI:
+        raise GirisHatasi(f"Geçersiz birim '{satir['birim_turu']}': {', '.join(sorted(BIRIM_TURLERI))}.")
+    if satir["cekim_sikligi"] not in SIKLIKLAR:
+        raise GirisHatasi("Sıklık 'haftalık' ya da 'aylık' olmalı.")
+    miktar = sayi(satir["birim_miktar"], "Miktar")
+    baz = sayi(satir["baz_fiyat_tl"], "Baz fiyat") if satir.get("baz_fiyat_tl") else None
     uid = satir.get("urun_id") or urun_kimligi_oner(satir["marka_isletme"], satir["urun"], satir["il"])
     if not re.fullmatch(r"[a-z0-9_]+__[a-z0-9_]+", uid):
         raise GirisHatasi(f"Ürün kimliği biçimi hatalı: {uid}")
-    if any(u["urun_id"] == uid for u in urunleri_oku(proje, ayar)):
-        raise GirisHatasi(f"'{uid}' kimliği zaten var. Ürün adını ya da kimliği farklılaştırın.")
-    yol = proje / katalog_dosyasi
-    alanlar, tum = _dosya_oku(yol)
-    for ek in ("il", "site_urun_kodu", "veri_girisi"):
-        if ek not in alanlar:
-            alanlar.append(ek)
-    yeni = {a: "" for a in alanlar}
-    yeni.update({k: str(v) for k, v in satir.items() if k in alanlar and v is not None})
+    dosya = _katalog_dosyasi_sec(ayar, satir, market)
+    yeni = {k: v for k, v in satir.items() if k not in ("katalog_dosyasi",) and not k.startswith("_")}
     yeni.update({"urun_id": uid, "aktif": satir.get("aktif") or "evet",
                  "platform": satir.get("platform") or "manuel",
                  "veri_girisi": satir.get("veri_girisi") or "manuel",
-                 "agirlik": str(satir.get("agirlik") or 1),
-                 "birim_miktar": f"{sayi(satir['birim_miktar'], 'Birim miktar').normalize():f}"})
-    tum.append(yeni)
-    _guvenli_yaz(proje, {yol: (alanlar, tum)})
-    return uid
+                 "agirlik": satir.get("agirlik") or "1", "kaynak_url": satir.get("kaynak_url", ""),
+                 "birim_miktar": f"{miktar.normalize():f}",
+                 "baz_fiyat_tl": f"{baz:.2f}" if baz is not None else "",
+                 "baz_tarih": (satir.get("baz_tarih") or date.today().isoformat()) if baz is not None else ""})
+    return dosya, yeni
+
+
+def urunleri_ekle(proje: Path, satirlar: list[dict], ekleyen: str = "") -> list[str]:
+    """Kataloğa bir ya da birçok yeni ürün ekler — HEPSİ ya da HİÇBİRİ.
+
+    Bilgisayarda katalog CSV'lerine yazılır. İnternetteki kopyada (ENFLASYON_BULUT=1) disk kalıcı
+    olmadığı için veritabanına (katalog_ekleri) yazılır; katalog okunurken CSV'lerle birleşir.
+    Bir satırda hata varsa hiçbiri kaydedilmez; bütün hatalar satır numarasıyla bildirilir."""
+    import json
+
+    from .katalog import market_gruplari_bul, magaza_tablosu_oku, onbellek_temizle
+    if not satirlar:
+        raise GirisHatasi("Eklenecek ürün yok.")
+    ayar = ayarlari_oku(proje)
+    mevcut = urunleri_oku(proje, ayar)
+    gruplar_ = {g["grup"]: g for g in katalog_oku(proje / ayar["gruplar_dosyasi"])}
+    market = market_gruplari_bul(mevcut, magaza_tablosu_oku(proje, ayar)[0])
+    var = {u["urun_id"] for u in mevcut}
+    hazir, hatalar = [], []
+    for i, satir in enumerate(satirlar, start=1):
+        on = f"Satır {i}: " if len(satirlar) > 1 else ""
+        try:
+            dosya, yeni = _urun_satiri_hazirla(ayar, satir, gruplar_, market)
+        except GirisHatasi as e:
+            hatalar.append(on + str(e))
+            continue
+        if yeni["urun_id"] in var:
+            hatalar.append(on + f"'{yeni['urun_id']}' kimliği zaten var. Ürün adını farklılaştırın "
+                                "(ör. gramaj, şube adı).")
+            continue
+        var.add(yeni["urun_id"])
+        hazir.append((dosya, yeni))
+    if hatalar:
+        raise GirisHatasi("Hiçbir ürün eklenmedi:\n" + "\n".join(hatalar))
+
+    if bulut_modu(proje):
+        ek = [{**y_, "_dosya": d, "_yer": f"yeni ürün ({y_['urun_id']})"} for d, y_ in hazir]
+        kontrol = [str(b) for b in kontrol_et(proje, sessiz=True, ek_urunler=ek) if b.seviye == "HATA"]
+        if kontrol:
+            raise GirisHatasi("Değişiklik kaydedilmedi, katalog kontrolü hata verdi:\n" + "\n".join(kontrol))
+        zaman = vt.simdi()
+        with _motor(proje, ayar).begin() as bag:
+            bag.execute(insert(vt.katalog_ekleri), [
+                {"urun_id": y_["urun_id"], "katalog_dosyasi": d, "satir": json.dumps(y_, ensure_ascii=False),
+                 "ekleyen": (ekleyen or "").strip() or None, "eklenme_zamani": zaman, "guncellenme_zamani": zaman}
+                for d, y_ in hazir])
+        onbellek_temizle()
+    else:
+        yazilacak: dict[Path, tuple[list[str], list[dict]]] = {}
+        for dosya, yeni in hazir:
+            yol = proje / dosya
+            if yol not in yazilacak:
+                yazilacak[yol] = _dosya_oku(yol)
+            alanlar, tum = yazilacak[yol]
+            for a in yeni:
+                if a not in alanlar:
+                    alanlar.append(a)
+            tum.append({a: yeni.get(a, "") for a in alanlar})
+        _guvenli_yaz(proje, yazilacak)
+    return [y_["urun_id"] for _, y_ in hazir]
+
+
+def urun_ekle(proje: Path, katalog_dosyasi: str | None, satir: dict, ekleyen: str = "") -> str:
+    """Kataloğa tek ürün ekler (bkz. urunleri_ekle). katalog_dosyasi boşsa gruba göre seçilir."""
+    return urunleri_ekle(proje, [{**satir, "katalog_dosyasi": katalog_dosyasi or ""}], ekleyen)[0]
+
+
+def urun_tablosu_oku(icerik: bytes, dosya_adi: str) -> list[dict]:
+    """Excel (.xlsx) ya da CSV ürün tablosunu satırlara çevirir. Türkçe başlıklar kabul edilir
+    (il, işletme / market, ürün, grup, birim, miktar, sıklık, mağaza, baz fiyat, not); boş satırlar atlanır."""
+    import pandas as pd
+    ad = (dosya_adi or "").lower()
+    try:
+        if ad.endswith((".xlsx", ".xlsm", ".xls")):
+            df = pd.read_excel(io.BytesIO(icerik), dtype=str, sheet_name=0)
+        else:
+            metin = icerik.decode("utf-8-sig") if isinstance(icerik, bytes) else icerik
+            ayirici = ";" if metin.split("\n", 1)[0].count(";") > metin.split("\n", 1)[0].count(",") else ","
+            df = pd.read_csv(io.StringIO(metin), dtype=str, sep=ayirici)
+    except Exception as e:  # bozuk dosya
+        raise GirisHatasi(f"Dosya okunamadı ({type(e).__name__}). Şablondaki gibi .xlsx ya da .csv yükleyin.") from None
+    sutunlar = {}
+    for c in df.columns:
+        anahtar = URUN_BASLIKLARI.get(str(c).strip().lower())
+        if anahtar:
+            sutunlar[c] = anahtar
+    eksik = {"il", "marka_isletme", "urun", "grup", "birim_turu", "birim_miktar"} - set(sutunlar.values())
+    if eksik:
+        raise GirisHatasi("Tabloda şu sütunlar yok: " + ", ".join(sorted(eksik)) + ". Şablonu kullanın.")
+    satirlar = []
+    for _, r in df.rename(columns=sutunlar)[list(dict.fromkeys(sutunlar.values()))].iterrows():
+        satir = {k: ("" if pd.isna(v) else str(v).strip()) for k, v in r.items()}
+        if not any(satir.values()):
+            continue
+        satir.setdefault("cekim_sikligi", "")
+        satir["cekim_sikligi"] = satir["cekim_sikligi"] or "haftalik"
+        satirlar.append(satir)
+    if not satirlar:
+        raise GirisHatasi("Tabloda ürün satırı yok.")
+    return satirlar
+
+
+def urun_sablonu_xlsx(proje: Path) -> bytes:
+    """Toplu ürün ekleme şablonu: örnek satırlar + açıklama sayfası (gruplar, birimler, iller)."""
+    import pandas as pd
+    ayar = ayarlari_oku(proje)
+    ornek = pd.DataFrame([
+        ["Ankara", "Migros", "Pınar Süt 1 L", "Süt", "ml", "1000", "haftalık", "migros", "", "Çankaya şubesi"],
+        ["İzmir", "Kampüs Kantini (Ege Ü.)", "Çay (ince belli)", "Çay ve soğuk içecek", "porsiyon", "1", "haftalık",
+         "", "15", ""],
+        ["Ankara", "ODTÜ çevresi · Bahçelievler Mah.", "Kiralık konut ilan m² fiyatı", "Kira – şehir geneli", "m2",
+         "1", "aylık", "", "", "emlak sitesindeki ilanların medyanı"],
+    ], columns=SABLON_SUTUNLARI)
+    gruplar_ = pd.DataFrame(katalog_oku(proje / ayar["gruplar_dosyasi"]))[["grup", "anket_kategorisi", "alt_kategori",
+                                                                            "birim_fiyat_birimi"]]
+    aciklama = pd.DataFrame([
+        ("il", ", ".join(v["ad"] for v in iller(ayar).values()) + " ya da 'Tüm iller' (her ilde aynı fiyat)"),
+        ("işletme / market", "Fiyatın gözlendiği yer; şube/kampüs adını yazın"),
+        ("ürün", "Marka, boy, gramaj dahil; değişmeyecek biçimde"),
+        ("grup", "'Gruplar' sayfasındaki adlardan biri, aynen"),
+        ("birim", ", ".join(sorted(BIRIM_TURLERI)) + " (g/ml: paket büyüklüğü)"),
+        ("miktar", "Paket büyüklüğü (ör. 500 g için 500; tek porsiyon için 1)"),
+        ("sıklık", "haftalık ya da aylık"),
+        ("mağaza", "Yalnız market ürünlerinde: bim, a101, sok, migros, carrefoursa"),
+        ("baz fiyat", "İsteğe bağlı (TL)"),
+        ("not", "İsteğe bağlı"),
+    ], columns=["sütun", "ne yazılır"])
+    tampon = io.BytesIO()
+    with pd.ExcelWriter(tampon, engine="openpyxl") as yaz:
+        ornek.to_excel(yaz, sheet_name="Ürünler", index=False)
+        aciklama.to_excel(yaz, sheet_name="Açıklama", index=False)
+        gruplar_.to_excel(yaz, sheet_name="Gruplar", index=False)
+        for sayfa in yaz.book.worksheets:
+            for sutun in sayfa.columns:
+                uzunluk = max((len(str(h.value)) for h in sutun if h.value is not None), default=8)
+                sayfa.column_dimensions[sutun[0].column_letter].width = min(max(10, uzunluk + 2), 70)
+    return tampon.getvalue()
 
 
 def aktiflik_degistir(proje: Path, urun_id: str, aktif: bool, neden: str) -> None:
-    _dosya_degisikligi_izni(proje)
+    import json
+
+    from .katalog import onbellek_temizle
     if not (neden or "").strip():
         raise GirisHatasi("Neden zorunlu (ör. 'menüden kalktı', 'şube değişti').")
     ayar = ayarlari_oku(proje)
-    for dosya in ayar["katalog_dosyalari"]:
-        yol = proje / dosya
-        if not yol.exists():
-            continue
-        alanlar, tum = _dosya_oku(yol)
-        for s in tum:
-            if s["urun_id"] == urun_id:
-                s["aktif"] = "evet" if aktif else "hayır"
-                not_ = f"{date.today().isoformat()}: {'aktif' if aktif else 'pasif'} — {neden.strip()}"
-                s["not"] = f"{s['not']}; {not_}" if s.get("not") else not_
-                _guvenli_yaz(proje, {yol: (alanlar, tum)})
-                return
+    not_ = f"{date.today().isoformat()}: {'aktif' if aktif else 'pasif'} — {neden.strip()}"
+    if not bulut_modu(proje):
+        for dosya in ayar["katalog_dosyalari"]:
+            yol = proje / dosya
+            if not yol.exists():
+                continue
+            alanlar, tum = _dosya_oku(yol)
+            for s in tum:
+                if s["urun_id"] == urun_id:
+                    s["aktif"] = "evet" if aktif else "hayır"
+                    s["not"] = f"{s['not']}; {not_}" if s.get("not") else not_
+                    _guvenli_yaz(proje, {yol: (alanlar, tum)})
+                    return
+    # Sitede eklenmiş (veritabanındaki) ürün: her yerde değiştirilebilir
+    k = vt.katalog_ekleri
+    with _motor(proje, ayar).begin() as bag:
+        r = bag.execute(select(k).where(k.c.urun_id == urun_id)).mappings().first()
+        if r is not None:
+            s = json.loads(r["satir"])
+            s["aktif"] = "evet" if aktif else "hayır"
+            s["not"] = f"{s['not']}; {not_}" if s.get("not") else not_
+            bag.execute(update(k).where(k.c.urun_id == urun_id)
+                        .values(satir=json.dumps(s, ensure_ascii=False), guncellenme_zamani=vt.simdi()))
+            onbellek_temizle()
+            return
+    if bulut_modu(proje) and any(u["urun_id"] == urun_id for u in urunleri_oku(proje, ayar)):
+        _dosya_degisikligi_izni(proje)      # katalog dosyasındaki ürün: internette değiştirilemez
     raise GirisHatasi(f"Katalogda böyle bir ürün yok: {urun_id}")
+
+
+def veritabanindaki_urunleri_dosyalara_tasi(proje: Path) -> list[str]:
+    """Sitede eklenip veritabanında duran ürünleri katalog CSV'lerine yazar ve veritabanından siler
+    (bilgisayardaki panodan; sonra değişiklik GitHub'a gönderilir). Döndürür: taşınan kimlikler."""
+    from sqlalchemy import delete
+
+    from .katalog import _dosyalardaki_urunler, onbellek_temizle, veritabanindaki_urunler
+    _dosya_degisikligi_izni(proje)
+    ayar = ayarlari_oku(proje)
+    dosyada = {u["urun_id"] for u in _dosyalardaki_urunler(proje, ayar)}
+    tasinacak = veritabanindaki_urunler(proje, ayar)
+    if not tasinacak:
+        return []
+    yazilacak: dict[Path, tuple[list[str], list[dict]]] = {}
+    for u in tasinacak:
+        if u["urun_id"] in dosyada:
+            continue
+        yol = proje / (u["_dosya"] if u["_dosya"] in ayar["katalog_dosyalari"] else ayar["katalog_dosyalari"][0])
+        if yol not in yazilacak:
+            yazilacak[yol] = _dosya_oku(yol)
+        alanlar, tum = yazilacak[yol]
+        temiz = {k: v for k, v in u.items() if not k.startswith("_")}
+        for a in temiz:
+            if a not in alanlar:
+                alanlar.append(a)
+        tum.append({a: temiz.get(a, "") for a in alanlar})
+    if yazilacak:
+        _guvenli_yaz(proje, yazilacak)
+    with _motor(proje, ayar).begin() as bag:
+        bag.execute(delete(vt.katalog_ekleri).where(vt.katalog_ekleri.c.urun_id.in_([u["urun_id"] for u in tasinacak])))
+    onbellek_temizle()
+    return [u["urun_id"] for u in tasinacak]
 
 
 def belge_getir(proje: Path, belge: str) -> tuple[str, bytes] | None:

@@ -1,0 +1,22 @@
+{% extends "yonetici/_taban.html" %}
+{% from "_parcalar.html" import mesajlar %}
+{% block yonetici %}
+<h1>🧩 Eksik veri</h1>
+{{ mesajlar(hata=hata) }}
+<form method="get" class="satir">
+  <div><label for="hafta">Hafta</label><select id="hafta" name="hafta">{% for k, ad in haftalar %}<option value="{{ k }}" {{ 'selected' if k == hafta else '' }}>{{ ad }}</option>{% endfor %}</select></div>
+  <div><label for="il">İl</label><select id="il" name="il">{% for k, ad in il_secenekleri %}<option value="{{ k }}" {{ 'selected' if k == il else '' }}>{{ ad }}</option>{% endfor %}</select></div>
+  <label style="color:inherit"><input type="checkbox" name="manuel" value="1" {{ 'checked' if manuel else '' }}> Yalnız elle girilecekler</label>
+  <button type="submit">Göster</button>
+</form>
+{% if rapor %}
+  <p><b>{{ rapor|length }}</b> ürünün bu dönem geçerli fiyatı yok.
+    <a class="dugme" href="?hafta={{ hafta }}&il={{ il }}&manuel={{ manuel }}&csv=1">Tabloyu indir</a></p>
+  <table style="max-width:560px">{% for neden, n in ozet.items() %}<tr><td>{{ neden }}</td><td class="s">{{ n }}</td></tr>{% endfor %}</table>
+  <div class="tablo-kap" style="margin-top:1rem"><table>
+    <tr><th>il</th><th>dönem</th><th>grup</th><th>işletme</th><th>ürün</th><th>giriş</th><th>neden</th><th>son geçerli fiyat</th><th>kaç haftadır</th></tr>
+    {% for r in rapor %}<tr><td>{{ r.il_adi }}</td><td>{{ r.donem_adi }}</td><td>{{ r.grup }}</td><td>{{ r.isletme_magaza }}</td><td>{{ r.urun }}</td>
+      <td>{{ 'elle' if r.veri_girisi == 'manuel' else 'otomatik' }}</td><td>{{ r.neden }}</td><td>{{ r.son_gecerli_fiyat_tarihi }}</td><td class="s">{{ r.kac_haftadir_eksik }}</td></tr>{% endfor %}
+  </table></div>
+{% elif not hata %}<div class="mesaj basari">Bu hafta eksik veri yok.</div>{% endif %}
+{% endblock %}

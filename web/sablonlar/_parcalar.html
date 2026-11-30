@@ -1,0 +1,36 @@
+{% macro il_secici(il, yol) -%}
+  {% if il.secenekler %}
+    <div class="secici" role="group" aria-label="İl">
+      {% for kod, ad in il.secenekler %}
+        <a href="{{ yol }}?il={{ kod }}" class="{{ 'secili' if kod == il.secili else '' }}">{{ ad }}</a>
+      {% endfor %}
+    </div>
+  {% endif %}
+  {% if il.aciklama %}<p class="not">{{ il.aciklama }}</p>{% endif %}
+{%- endmacro %}
+
+{% macro mesajlar(mesaj=None, hata=None, uyari=None) -%}
+  {% if mesaj %}<div class="mesaj basari">{{ mesaj }}</div>{% endif %}
+  {% if uyari %}<div class="mesaj uyari">{{ uyari }}</div>{% endif %}
+  {% if hata %}<div class="mesaj hata">{{ hata }}</div>{% endif %}
+{%- endmacro %}
+
+{% macro bulten_kutusu(b) -%}
+  <div class="kutu"><div class="iki">
+    <div class="em-bulten"><p class="em-ust">{{ b.ust }}</p><p class="em-buyuk">{{ b.buyuk }}</p>
+      <p class="em-cumle">{{ b.cumle|safe }}</p></div>
+    <div class="grafik" data-spec="{{ b.grafik }}"></div>
+  </div></div>
+{%- endmacro %}
+
+{% macro iller_bolumu(baslik, iller) -%}
+  {% if iller %}
+    <h2>{{ baslik }}</h2>
+    <div class="iki-b">
+      <div class="grafik" data-spec="{{ iller.grafik }}"></div>
+      <div>{{ iller.liste|safe }}
+        <p class="not">Her ilin endeksi kendi fiyatlarıyla hesaplanır; baz haftasında hepsi 100'dür. Değerler illerin
+          fiyat DÜZEYİNİ değil, bazdan bu yana DEĞİŞİMİNİ karşılaştırır.</p></div>
+    </div>
+  {% endif %}
+{%- endmacro %}

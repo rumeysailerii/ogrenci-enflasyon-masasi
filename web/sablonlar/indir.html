@@ -1,0 +1,11 @@
+{% extends "taban.html" %}
+{% block baslik %}Veriyi indir · Öğrenci Enflasyon Masası{% endblock %}
+{% block icerik %}
+<h1>Veriyi indir</h1>
+<p class="kunye">{{ kunye }}</p>
+<p>Yayımlanan hesaplamanın bütün haftalık değerleri (genel, kategori, alt kategori, grup), her il için ayrı.
+  <b>il</b> sütunu: istanbul, ankara, izmir; <b>tum</b> = illerin birlikte serisi.</p>
+<p><a class="dugme ana" href="/indir/haftalik.csv">Haftalık endeks (CSV)</a>
+   <a class="dugme" href="/indir/aylik.csv">Aylık endeks ve değişimler (CSV)</a></p>
+<p class="not">Kullanırken kaynak gösterin: “Öğrenci Enflasyon Masası, hesaplama no {{ hid }}”. Sonraki hesaplamalarda geç gelen verilerle son haftalar düzeltilebilir.</p>
+{% endblock %}

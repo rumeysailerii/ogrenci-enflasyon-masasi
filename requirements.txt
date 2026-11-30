@@ -1,13 +1,14 @@
-pyyaml>=6.0
-sqlalchemy>=2.0
-requests>=2.31
-beautifulsoup4>=4.12
-playwright>=1.45
-rapidfuzz>=3.6
-pandas>=2.2
-openpyxl>=3.1
-streamlit>=1.35
-apscheduler>=3.10
-pytest>=8.0
-ruamel.yaml>=0.18
-psycopg[binary]>=3.2
+# İNTERNET SİTESİ (Vercel) bağımlılıkları. Vercel bu dosyayı kendiliğinden kurar.
+# Bilgisayarda (fiyat çekme, haftalık iş, Streamlit panosu) bütün araçlar için:
+#   uv pip install --python .venv/bin/python -r requirements-yerel.txt
+fastapi==0.165.0
+jinja2==3.1.6
+python-multipart==0.0.32
+sqlalchemy==2.1.9
+psycopg[binary]==3.3.9
+pyyaml==6.0.3
+pandas==3.0.5
+altair==6.3.0
+openpyxl==3.1.5
+rapidfuzz==3.14.6
+requests==2.34.2

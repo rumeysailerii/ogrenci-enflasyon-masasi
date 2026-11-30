@@ -190,6 +190,21 @@ belgeler = Table(
 ESKI_HESAPLAMA_ILI = "istanbul"
 
 
+# Sitede (Streamlit Cloud) eklenen ürünler. Oradaki disk kalıcı olmadığı için katalog CSV'lerine
+# yazılamaz; ürün satırı burada saklanır ve katalog okunurken CSV satırlarına eklenir
+# (enflasyon/katalog.py -> urunleri_oku). Bilgisayardaki panodan "katalog dosyalarına taşı"
+# ile CSV'lere aktarılıp buradan silinebilir. RLS açık; okur kullanıcısı göremez.
+katalog_ekleri = Table(
+    "katalog_ekleri", meta,
+    Column("urun_id", Text, primary_key=True),
+    Column("katalog_dosyasi", Text, nullable=False),   # hangi katalog dosyasına ait (ör. config/katalog/market.csv)
+    Column("satir", Text, nullable=False),             # katalog satırı, JSON
+    Column("ekleyen", Text),
+    Column("eklenme_zamani", Text, nullable=False),
+    Column("guncellenme_zamani", Text),
+)
+
+
 def _endeks_il_gecisi(motor: Engine) -> None:
     """İl ayrımından ÖNCE oluşturulmuş endeks_degerleri tablosuna 'il' sütununu ekler ve
     birincil anahtara katar (aynı hesaplamada her il ayrı satırdır). Eski satırlar
@@ -302,7 +317,7 @@ def baglan(adres: str) -> Engine:
     if postgres:
         # pool_pre_ping: kopmuş bağlantıyı fark et; prepare_threshold=None: Supabase'in
         # bağlantı havuzuyla (pooler) uyumlu olmak için sunucu tarafı hazır sorgu kullanma
-        secenek = {"pool_pre_ping": True, "connect_args": {"prepare_threshold": None}}
+        secenek = {"pool_pre_ping": True, "connect_args": {"prepare_threshold": None}, **_havuz_secenegi()}
     motor = create_engine(adres, **secenek)
     meta.create_all(motor)  # tablolar yoksa oluşturur, varsa dokunmaz
     _endeks_il_gecisi(motor)
@@ -311,6 +326,15 @@ def baglan(adres: str) -> Engine:
         _satir_guvenligi_ac(motor)
     _MOTORLAR[adres] = motor
     return motor
+
+
+def _havuz_secenegi() -> dict:
+    """Vercel gibi sunucusuz ortamlarda bağlantı açık tutulmaz (her istek sonunda kapanır);
+    yoksa uykudaki kopyaların açık bağlantıları Supabase'in bağlantı sınırını doldurur."""
+    if os.environ.get("VERCEL"):
+        from sqlalchemy.pool import NullPool
+        return {"poolclass": NullPool}
+    return {}
 
 
 OKUR_ORTAM_DEGISKENI = "ENFLASYON_OKUR_DB_ADRES"
@@ -334,7 +358,7 @@ def salt_okunur_motor(proje, ayar: dict) -> Engine:
     if adres in _OKUR_MOTORLARI:
         return _OKUR_MOTORLARI[adres]
     if adres.startswith("postgresql"):
-        motor = create_engine(adres, pool_pre_ping=True, connect_args={"prepare_threshold": None})
+        motor = create_engine(adres, pool_pre_ping=True, connect_args={"prepare_threshold": None}, **_havuz_secenegi())
 
         @event.listens_for(motor, "connect")
         def _salt_okunur(dbapi_baglanti, _kayit):

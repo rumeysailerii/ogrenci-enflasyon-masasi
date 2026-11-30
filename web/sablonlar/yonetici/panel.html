@@ -1,0 +1,14 @@
+{% extends "yonetici/_taban.html" %}
+{% block yonetici %}
+<h1>Panel</h1>
+<p class="not">Veritabanı: {{ veritabani }}{% if bulut %} · internetteki kopya (sitede eklenen ürünler veritabanına kaydedilir){% endif %}</p>
+<h2>Aktif ürünler</h2>
+<table style="max-width:420px">{% for ad, n in sayilar %}<tr><td>{{ ad }}</td><td class="s">{{ n }}</td></tr>{% endfor %}</table>
+<h2>Katalog durumu</h2>
+{% if hatalar %}
+  <div class="mesaj hata">{{ hatalar|length }} hata var:
+{% for h in hatalar[:15] %}• {{ h }}
+{% endfor %}</div>
+{% else %}<div class="mesaj basari">Katalog sağlıklı.</div>{% endif %}
+{% if uyarilar %}<details><summary>{{ uyarilar|length }} uyarı</summary><ul>{% for u in uyarilar %}<li class="not">{{ u }}</li>{% endfor %}</ul></details>{% endif %}
+{% endblock %}

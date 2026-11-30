@@ -1,0 +1,16 @@
+{% extends "taban.html" %}
+{% from "_parcalar.html" import mesajlar %}
+{% block baslik %}Yönetici girişi · Öğrenci Enflasyon Masası{% endblock %}
+{% block icerik %}
+<h1>🔒 Yönetici girişi</h1>
+<p>Fiyat girişi, ürün ekleme ve endeksi yayımlama bu bölümdedir. Sonuçları görmek için giriş gerekmez.</p>
+{{ mesajlar(hata=hata) }}
+{% if not ozet_var %}
+  <div class="mesaj uyari">Yönetici şifresi bu sitede tanımlı değil. Vercel'de ENFLASYON_YONETICI_SIFRE_OZETI ayarını ekleyin (bkz. docs/VERCEL.md).</div>
+{% else %}
+  <form method="post" class="satir">
+    <div><label for="sifre">Şifre</label><input id="sifre" type="password" name="sifre" autocomplete="current-password" required autofocus></div>
+    <button class="ana" type="submit">Giriş yap</button>
+  </form>
+{% endif %}
+{% endblock %}

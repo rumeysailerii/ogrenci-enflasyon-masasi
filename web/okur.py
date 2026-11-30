@@ -1,0 +1,363 @@
+"""
+Herkese açık SONUÇ sayfalarının verisi (salt okunur).
+
+Streamlit ekranındaki (pano/okur.py) sayfaların aynısı; grafik, kart ve özet hesapları
+pano/ortak.py'den gelir. Yalnızca YAYIMLANAN son hesaplama, salt okunur bağlantıyla okunur.
+"""
+from __future__ import annotations
+
+import json
+import time
+from pathlib import Path
+
+import pandas as pd
+
+from enflasyon.endeks import hafta_baslangici
+from enflasyon.katalog import TUM_ILLER, ayarlari_oku, il_adi, iller, katalog_oku
+from enflasyon.veritabani import salt_okunur_motor
+from pano.ortak import (ALANLAR, SEVIYE_ADLARI, ad, alan_grafigi, alan_ozeti, aylik_tablo, bulten_cumlesi, cizgi,
+                        cizgi_rengi, il_rengi, kart_html, kartlar_html, liste_html, stil, tr_sayi,
+                        yayimlanan_hesaplama)
+
+PROJE = Path(__file__).resolve().parent.parent
+AYLAR_KISA = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"]
+AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
+
+# Yayımlanan hesaplama kısa süre saklanır (her sayfa açılışında veritabanına gidilmesin)
+_ONBELLEK: dict[str, tuple[float, tuple]] = {}
+ONBELLEK_SN = 60
+
+
+class VeriYok(Exception):
+    """Henüz yayımlanmış hesaplama yok."""
+
+
+def yayimlanan() -> tuple[int, pd.DataFrame]:
+    kayit = _ONBELLEK.get("son")
+    if kayit and time.monotonic() - kayit[0] < ONBELLEK_SN:
+        return kayit[1]
+    hid, df = yayimlanan_hesaplama(salt_okunur_motor(PROJE, ayarlari_oku(PROJE)))
+    if hid is None or df.empty:
+        raise VeriYok()
+    _ONBELLEK["son"] = (time.monotonic(), (hid, df))
+    return hid, df
+
+
+def onbellegi_temizle() -> None:
+    _ONBELLEK.clear()
+
+
+# ---------------------------------------------------------------------------
+# Biçim yardımcıları
+# ---------------------------------------------------------------------------
+def hafta_tarihi(kod: str) -> str:
+    b = hafta_baslangici(kod)
+    s = b + pd.Timedelta(days=6)
+    return f"{b.day} {AYLAR_KISA[b.month - 1]} – {s.day} {AYLAR_KISA[s.month - 1]} {s.year}"
+
+
+def ay_adi(ay: str) -> str:
+    return f"{AYLAR[int(ay[5:7]) - 1]} {ay[:4]}"
+
+
+def buyuk_degisim(x: float) -> str:
+    isaret = "▲ " if x > 0.005 else "▼ " if x < -0.005 else ""
+    return f"{isaret}%{tr_sayi(abs(x))}"
+
+
+def donem_etiketi(kod: str, yil_ekle: bool = False) -> str:
+    """Grafik ekseni için kısa ad: hafta '2026-W49' -> '30 Kas' (hafta başı); ay '2026-11' -> 'Kas 2026'."""
+    if "-W" in kod:
+        b = hafta_baslangici(kod)
+        return f"{b.day} {AYLAR_KISA[b.month - 1]}" + (f" {b.year % 100:02d}" if yil_ekle else "")
+    return f"{AYLAR_KISA[int(kod[5:7]) - 1]} {kod[:4]}"
+
+
+def okunur(*tablolar: pd.DataFrame | None) -> tuple[list, list[str]]:
+    """Grafik tablolarındaki 'donem' kodlarını okunur kısa adlarla değiştirir.
+    Döndürür: (yeni tablolar, eksen sırası). Birden çok yıl varsa haftalara yılın son iki hanesi eklenir."""
+    kodlar = sorted({k for t in tablolar if t is not None and not t.empty for k in t["donem"]})
+    yil_ekle = len({k[:4] for k in kodlar}) > 1
+    esle = {k: donem_etiketi(k, yil_ekle) for k in kodlar}
+    return ([None if t is None else t.assign(donem=t["donem"].map(esle)) for t in tablolar],
+            [esle[k] for k in kodlar])
+
+
+def _cizgi(df: pd.DataFrame, *args, **kw):
+    (df,), sira = okunur(df)
+    return cizgi(df, *args, sira=sira, **kw)
+
+
+def _alan(df: pd.DataFrame, renk: str, karsilastirma: pd.DataFrame | None = None, **kw):
+    (df, karsilastirma), sira = okunur(df, karsilastirma)
+    return alan_grafigi(df, renk, karsilastirma=karsilastirma, sira=sira, **kw)
+
+
+def grafik(chart) -> str:
+    """Altair grafiğini sayfaya gömülecek Vega-Lite JSON'una çevirir (kapsayıcı genişliğinde)."""
+    spec = chart.properties(width="container").to_dict()
+    spec["background"] = "transparent"
+    return json.dumps(spec, ensure_ascii=False)
+
+
+def kunye(hid: int, df: pd.DataFrame) -> str:
+    zaman = str(df["hesaplama_zamani"].iloc[0])[:16].replace("T", " ")
+    return f"Yayımlanan hesaplama no {hid} · hesaplama zamanı {zaman} · baz: 23–29 Kasım 2026 haftası = 100"
+
+
+# ---------------------------------------------------------------------------
+# İller
+# ---------------------------------------------------------------------------
+def veri_olan_iller(df: pd.DataFrame) -> list[str]:
+    var = set(df["il"])
+    sira = [*iller(ayarlari_oku(PROJE)), *sorted(var)]
+    return [il for il in dict.fromkeys(sira) if il in var and il != TUM_ILLER]
+
+
+def il_etiketi(il: str, sayi: int) -> str:
+    if il == TUM_ILLER:
+        return f"{sayi} il birlikte" if sayi > 1 else "Tüm iller"
+    return il_adi(ayarlari_oku(PROJE), il)
+
+
+def il_secimi(df: pd.DataFrame, istenen: str | None) -> dict:
+    """İl seçici: 'Tüm iller' (illerin birlikte serisi) ve ayarlardaki her il HER ZAMAN seçilebilir;
+    verisi henüz olmayan il seçilirse sayfa bunu söyler. Varsayılan: tüm iller."""
+    il_veri = veri_olan_iller(df)
+    tum_var = TUM_ILLER in set(df["il"])
+    secenekler = ([TUM_ILLER] if tum_var else []) + list(dict.fromkeys([*iller(ayarlari_oku(PROJE)), *il_veri]))
+    secili = istenen if istenen in secenekler else secenekler[0]
+    aciklama = ""
+    if secili == TUM_ILLER and len(il_veri) > 1:
+        ayar = ayarlari_oku(PROJE)
+        w = iller(ayar)
+        toplam = sum(w[i]["agirlik"] for i in il_veri if i in w) or 1
+        paylar = ", ".join(f"{il_adi(ayar, i)} %{tr_sayi(w[i]['agirlik'] / toplam * 100, 0)}" for i in il_veri if i in w)
+        aciklama = (f"İllerin endekslerinin ağırlıklı ortalaması ({paylar}). Bir il sonradan katıldıysa katıldığı "
+                    "haftadan sonraki değişimleriyle hesaba girer.")
+    return {"secili": secili, "df": df[df["il"] == secili], "secili_ad": il_etiketi(secili, 0),
+            "secenekler": [(il, il_etiketi(il, 0)) for il in secenekler],
+            "aciklama": aciklama, "il_sayisi": len(il_veri)}
+
+
+def iller_karsilastirma(df: pd.DataFrame, seviye: str, kod: str, aylik: bool = False) -> dict | None:
+    """Aynı serinin illere göre grafiği ve son değer listesi (en az iki ilin verisi varsa)."""
+    secim = df[(df["seviye"] == seviye) & (df["kod"] == kod)]
+    il_veri = veri_olan_iller(secim)
+    if len(il_veri) < 2:
+        return None
+    secim = secim[secim["il"].isin(il_veri)]
+    adlar = {il: il_etiketi(il, len(il_veri)) for il in il_veri}
+    ay = aylik_tablo(secim)
+    if aylik:
+        c = ay.rename(columns={"ay": "donem"}).assign(seri=lambda d: d["il"].map(adlar), deger=lambda d: d["endeks"])
+    else:
+        c = secim.assign(seri=secim["il"].map(adlar), deger=secim["endeks"])
+    renkler = {adlar[il]: il_rengi(il, i) for i, il in enumerate(il_veri)}
+    satirlar = []
+    for il in il_veri:
+        o = alan_ozeti(secim[secim["il"] == il], ay[ay["il"] == il], seviye, kod, aylik)
+        if o:
+            satirlar.append((f"<span class='n' style='background:{il_rengi(il)}'></span>{adlar[il]}",
+                             tr_sayi(o["endeks"]), o["degisim"], o["donem"], None))
+    return {"grafik": grafik(_cizgi(c, "seri", "Endeks (baz = 100)", renkler, yukseklik=280,
+                                   x_baslik="Ay" if aylik else "Hafta")),
+            "liste": liste_html(satirlar)}
+
+
+# ---------------------------------------------------------------------------
+# Sayfalar
+# ---------------------------------------------------------------------------
+def genel(il: str | None) -> dict:
+    hid, tum_df = yayimlanan()
+    s = il_secimi(tum_df, il)
+    df = s["df"]
+    sonuc = {"kunye": kunye(hid, tum_df), "il": s, "stil": stil()}
+    if df.empty:
+        return sonuc
+    haftalar = sorted(df["donem"].unique())
+    son = haftalar[-1]
+    ay = aylik_tablo(df)
+    ozet = {k: alan_ozeti(df, ay, a["seviye"], k, a["aylik"]) for k, a in ALANLAR.items()}
+    g = ozet["GENEL"]
+    if g["degisim"] is None:
+        ust, buyuk = f"Başlangıç haftası · {hafta_tarihi(son)}", tr_sayi(g["endeks"])
+    else:
+        ust, buyuk = f"Bu hafta · {hafta_tarihi(son)}", buyuk_degisim(g["degisim"])
+    gs = df[df["seviye"] == "genel"].sort_values("donem")
+    c = pd.concat([df[(df["seviye"] == a["seviye"]) & (df["kod"] == k)].assign(seri=a["ad"]) for k, a in ALANLAR.items()])
+    c["deger"] = c["endeks"]
+    renkler = {a["ad"]: cizgi_rengi(a["ton"]) for a in ALANLAR.values() if a["ad"] in set(c["seri"])}
+    tahmini = [a["ad"] for k, a in ALANLAR.items() if ozet[k] and ozet[k]["durum"] == "yerine_konan"]
+    sonuc.update({
+        "bulten": {"ust": ust, "buyuk": buyuk, "cumle": bulten_cumlesi(ozet),
+                   "grafik": grafik(_alan(gs.assign(deger=gs["endeks"]), cizgi_rengi("mavi"), y_baslik=None,
+                                                 yukseklik=230))},
+        "kartlar": kartlar_html([kart_html(a["ad"], tr_sayi(ozet[k]["endeks"]), ozet[k]["degisim"], ozet[k]["donem"],
+                                           a["ton"]) for k, a in ALANLAR.items() if ozet[k]]),
+        "alanlar_grafik": grafik(_cizgi(c, "seri", "Endeks (baz = 100)", renkler, yukseklik=300)),
+        "alanlar_liste": liste_html([(a["ad"], tr_sayi(ozet[k]["endeks"]), ozet[k]["degisim"], ozet[k]["donem"], a["ton"])
+                                     for k, a in ALANLAR.items() if ozet[k]]),
+        "tahmini": tahmini, "tek_hafta": len(haftalar) == 1,
+        "iller": iller_karsilastirma(tum_df, "genel", "GENEL"),
+    })
+    return sonuc
+
+
+ALAN_SAYFALARI = {
+    "kira": ("kira", "Kira", "Üniversite kampüsleri çevresindeki mahallelerde kiralık ilanların m² fiyatı (TL/m²). Her "
+             "kampüs bir gruptur; mahalleler kendi geçmişiyle karşılaştırılır. Veri ayda bir gelir. Bunlar <i>istenen</i> "
+             "ilan fiyatlarıdır, imzalanan sözleşme kirası değildir.", True),
+    "disarida": ("disarida_yeme_icme", "Dışarıda yeme-içme", "Restoran, kafe, fırın ve yemekhanede öğrencinin ödediği "
+                 "porsiyon fiyatları (TL/porsiyon): burger, döner, pizza, kahve, çay, yemekhane…", False),
+    "market": ("market_gida", "Market alışverişi", "Migros, ŞOK, BİM, A101 ve CarrefourSA'da aynı temel ürünlerin birim "
+               "fiyatları (TL/kg, TL/L, TL/adet): ekmek, süt, yumurta, makarna, pirinç, yağ, sebze…", False),
+}
+
+
+def _gruplar_csv() -> list[dict]:
+    return katalog_oku(PROJE / ayarlari_oku(PROJE)["gruplar_dosyasi"])
+
+
+def alan(sayfa: str, il: str | None, grup: str | None) -> dict:
+    alt, baslik, aciklama, aylik = ALAN_SAYFALARI[sayfa]
+    hid, tum_df = yayimlanan()
+    s = il_secimi(tum_df, il)
+    df = s["df"]
+    bilgi = ALANLAR[alt]
+    ton, renk = bilgi["ton"], cizgi_rengi(bilgi["ton"])
+    sonuc = {"kunye": kunye(hid, tum_df), "il": s, "stil": stil(), "baslik": baslik, "aciklama": aciklama,
+             "sayfa": sayfa}
+    ay = aylik_tablo(df) if not df.empty else pd.DataFrame()
+    o = alan_ozeti(df, ay, "alt_kategori", alt, aylik) if not df.empty else None
+    if not o:
+        return sonuc
+
+    gruplar_bilgi = [g for g in _gruplar_csv() if g["alt_kategori"] == alt]
+    var = set(df.loc[df["seviye"] == "grup", "kod"])
+    gruplar = [g["grup"] for g in gruplar_bilgi if g["grup"] in var]
+    agirlik = {g["grup"]: float(g["agirlik"]) for g in gruplar_bilgi}
+    g_ozet = {g: alan_ozeti(df, ay, "grup", g, aylik) for g in gruplar}
+    son = max(df["donem"])
+
+    def seri(seviye, kod):
+        if aylik:
+            x = ay[(ay["seviye"] == seviye) & (ay["kod"] == kod)].rename(columns={"ay": "donem"})
+        else:
+            x = df[(df["seviye"] == seviye) & (df["kod"] == kod)]
+        return x.sort_values("donem").assign(deger=lambda d: d["endeks"])[["donem", "deger"]]
+    x_baslik = "Ay" if aylik else "Hafta"
+
+    donem_adi = ay_adi(ay[(ay["seviye"] == "alt_kategori") & (ay["kod"] == alt)]["ay"].max()) if aylik else hafta_tarihi(son)
+    if o["degisim"] is None:
+        ust, buyuk = f"Başlangıç {'ayı' if aylik else 'haftası'} · {donem_adi}", tr_sayi(o["endeks"])
+        cumle = (f"{baslik} endeksi bu dönemde 100 ile başladı. Değişimler ikinci "
+                 f"{'aydan' if aylik else 'haftadan'} itibaren burada görünecek.")
+    else:
+        ust, buyuk = f"{'Bu ay' if aylik else 'Bu hafta'} · {donem_adi}", buyuk_degisim(o["degisim"])
+        d = o["degisim"]
+        yon = "değişmedi" if abs(d) < 0.005 else ("arttı" if d > 0 else "düştü")
+        cumle = f"{baslik} fiyatları {o['donem']} {'' if yon == 'değişmedi' else '%' + tr_sayi(abs(d)) + ' '}{yon}."
+        artan = [(g, x) for g, x in g_ozet.items() if x and x["degisim"] is not None]
+        if artan:
+            g_en, x_en = max(artan, key=lambda t: t[1]["degisim"])
+            if x_en["degisim"] > 0.005:
+                cumle += f" En çok artan grup: <b>{g_en}</b> (%{tr_sayi(x_en['degisim'])})."
+
+    izlenen = int(df[(df["seviye"] == "grup") & df["kod"].isin(gruplar) & (df["donem"] == son)]["gozlem_sayisi"]
+                  .fillna(0).sum())
+    ikinci = "—" if o["ikinci"] is None else ("▲ " if o["ikinci"] > 0.005 else "▼ " if o["ikinci"] < -0.005 else "") \
+        + "%" + tr_sayi(abs(o["ikinci"]))
+    secili_grup = grup if grup in gruplar else (max(gruplar, key=lambda g: agirlik.get(g, 0)) if gruplar else None)
+    sira = sorted(gruplar, key=lambda g: -(g_ozet[g]["degisim"] if g_ozet[g] and g_ozet[g]["degisim"] is not None
+                                          else -1e9))
+    il_df = tum_df[(tum_df["seviye"] == "alt_kategori") & (tum_df["kod"] == alt)]
+    sonuc.update({
+        "bulten": {"ust": ust, "buyuk": buyuk, "cumle": cumle,
+                   "grafik": grafik(_alan(seri("alt_kategori", alt), renk, x_baslik=x_baslik,
+                                                 karsilastirma=seri("genel", "GENEL"), karsilastirma_adi="Genel endeks",
+                                                 y_baslik=None, yukseklik=230))},
+        "kartlar": kartlar_html([
+            kart_html(f"{baslik} endeksi", tr_sayi(o["endeks"]), o["degisim"], o["donem"], ton),
+            kart_html(f"{o['ikinci_donem'].capitalize()} değişim", ikinci, None, "", ton,
+                      alt_metin="geçen yılın aynı ayına göre" if o["ikinci_donem"] == "yıllık" else "önceki aya göre"),
+            kart_html("İzlenen fiyat serisi", str(izlenen), None, "", ton,
+                      alt_metin=f"{len(gruplar)} grupta, {'mahalle × kaynak' if aylik else 'ürün × mağaza'}")]),
+        "tahmini": o["durum"] == "yerine_konan",
+        "iller": iller_karsilastirma(il_df, "alt_kategori", alt, aylik),
+        "gruplar": gruplar, "secili_grup": secili_grup, "donem_adi_kisa": o["donem"],
+        "grup_liste": liste_html([(g + (" · tahmini" if g_ozet[g]["durum"] == "yerine_konan" else ""),
+                                   tr_sayi(g_ozet[g]["endeks"]), g_ozet[g]["degisim"], "", None)
+                                  for g in sira if g_ozet[g]]),
+        "grup_grafik": grafik(_alan(seri("grup", secili_grup), renk, x_baslik=x_baslik,
+                                           karsilastirma=seri("alt_kategori", alt), karsilastirma_adi=f"{baslik} endeksi",
+                                           yukseklik=260)) if secili_grup else None,
+    })
+    return sonuc
+
+
+def kategoriler(il: str | None, kategori: str | None, secili_gruplar: list[str]) -> dict:
+    hid, tum_df = yayimlanan()
+    s = il_secimi(tum_df, il)
+    df = s["df"]
+    sonuc = {"kunye": kunye(hid, tum_df), "il": s}
+    if df.empty:
+        return sonuc
+    kategoriler_ = sorted(df.loc[df["seviye"] == "anket_kategorisi", "kod"].unique(), key=ad)
+    kat = kategori if kategori in kategoriler_ else (kategoriler_[0] if kategoriler_ else None)
+    sonuc.update({"kategoriler": [(k, ad(k)) for k in kategoriler_], "kategori": kat})
+    if not kat:
+        return sonuc
+    gruplar_csv = {g["grup"]: g for g in _gruplar_csv()}
+    altlar = sorted({g["alt_kategori"] for g in gruplar_csv.values() if g["anket_kategorisi"] == kat}
+                    & set(df.loc[df["seviye"] == "alt_kategori", "kod"]), key=ad)
+    gruplar = sorted({k for k in df.loc[df["seviye"] == "grup", "kod"]
+                      if k in gruplar_csv and gruplar_csv[k]["anket_kategorisi"] == kat})
+    secim = df[((df["seviye"] == "anket_kategorisi") & (df["kod"] == kat))
+               | ((df["seviye"] == "alt_kategori") & df["kod"].isin(altlar))].copy()
+    secim["seri"], secim["deger"] = secim["kod"].map(ad), secim["endeks"]
+    sonuc["kategori_adi"] = ad(kat)
+    sonuc["kategori_grafik"] = grafik(_cizgi(secim, "seri", "Endeks (baz = 100)"))
+    g_sec = [g for g in secili_gruplar if g in gruplar] or gruplar[:5]
+    sonuc.update({"gruplar": gruplar, "g_sec": g_sec})
+    if g_sec:
+        gg = df[(df["seviye"] == "grup") & df["kod"].isin(g_sec)].copy()
+        gg["seri"], gg["deger"] = gg["kod"], gg["endeks"]
+        sonuc["grup_grafik"] = grafik(_cizgi(gg, "seri", "Endeks (baz = 100)", yukseklik=300))
+    son = max(df["donem"])
+    tablo = df[(df["seviye"] == "grup") & df["kod"].isin(gruplar) & (df["donem"] == son)].copy()
+    sonuc["tablo"] = sorted(({"alt": ad(gruplar_csv[r["kod"]]["alt_kategori"]), "grup": r["kod"],
+                              "endeks": tr_sayi(r["endeks"]), "izlenen": int(r["gozlem_sayisi"] or 0)}
+                             for _, r in tablo.iterrows()), key=lambda r: (r["alt"], r["grup"]))
+    return sonuc
+
+
+def aylik(il: str | None) -> dict:
+    hid, tum_df = yayimlanan()
+    s = il_secimi(tum_df, il)
+    df = s["df"]
+    sonuc = {"kunye": kunye(hid, tum_df), "il": s, "satirlar": []}
+    if df.empty:
+        return sonuc
+    ay = aylik_tablo(df)
+    ay = ay[ay["seviye"].isin(["genel", "anket_kategorisi", "alt_kategori"])].copy()
+    sira = {"genel": 0, "anket_kategorisi": 1, "alt_kategori": 2}
+    ay["_s"] = ay["seviye"].map(sira)
+    ay = ay.sort_values(["ay", "_s"], ascending=[False, True])
+    sonuc["satirlar"] = [{"ay": ay_adi(r["ay"]), "duzey": SEVIYE_ADLARI[r["seviye"]], "ad": ad(r["kod"]),
+                          "endeks": tr_sayi(r["endeks"]),
+                          "aylik": tr_sayi(r["aylik_degisim"] if pd.notna(r["aylik_degisim"]) else None, isaret=True),
+                          "yillik": tr_sayi(r["yillik_degisim"] if pd.notna(r["yillik_degisim"]) else None, isaret=True)}
+                         for _, r in ay.iterrows()]
+    sonuc["bos"] = ay["aylik_degisim"].isna().all()
+    return sonuc
+
+
+def indir_csv(tur: str) -> tuple[str, bytes]:
+    hid, df = yayimlanan()
+    if tur == "haftalik":
+        cikti = df[["il", "donem", "seviye", "kod", "endeks", "durum", "gozlem_sayisi"]].rename(
+            columns={"donem": "hafta", "gozlem_sayisi": "fiyati_izlenen_urun"}).sort_values(["il", "hafta", "seviye", "kod"])
+    else:
+        cikti = aylik_tablo(df).round(4)
+    return f"ogrenci_enflasyon_endeksi_hesaplama_{hid}_{tur}.csv", cikti.to_csv(index=False).encode("utf-8-sig")

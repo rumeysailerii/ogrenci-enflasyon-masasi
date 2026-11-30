@@ -10,8 +10,10 @@ Ekip arkadaşları katalogda değişiklik yaptıktan sonra bunu çalıştırmal�
 from __future__ import annotations
 
 import csv
+import json
 import re
 import sys
+import time
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -110,8 +112,7 @@ def ilde_mi(satir: dict, il: str | None) -> bool:
     return il is None or urun_ili(satir) in (il, TUM_ILLER)
 
 
-def urunleri_oku(proje: Path, ayar: dict) -> list[dict]:
-    """Tüm katalog dosyalarındaki satırları tek listede döndürür (kontrol yapmadan)."""
+def _dosyalardaki_urunler(proje: Path, ayar: dict) -> list[dict]:
     urunler = []
     for dosya in ayar["katalog_dosyalari"]:
         yol = proje / dosya
@@ -120,6 +121,48 @@ def urunleri_oku(proje: Path, ayar: dict) -> list[dict]:
                 s["_dosya"] = dosya
                 urunler.append(s)
     return urunler
+
+
+def urunleri_oku(proje: Path, ayar: dict) -> list[dict]:
+    """Tüm katalog satırlarını tek listede döndürür (kontrol yapmadan): katalog CSV'leri +
+    sitede eklenip veritabanına kaydedilmiş ürünler (aynı kimlik CSV'de varsa CSV geçerlidir)."""
+    urunler = _dosyalardaki_urunler(proje, ayar)
+    dosyada = {u["urun_id"] for u in urunler}
+    return urunler + [u for u in veritabanindaki_urunler(proje, ayar) if u["urun_id"] not in dosyada]
+
+
+# Sitede eklenen ürünler veritabanından okunur. Katalog bir sayfa açılışında defalarca okunduğu
+# için sonuç kısa süre saklanır; ürün eklenince/değişince önbellek_temizle() çağrılır.
+_DB_ONBELLEK: dict[str, tuple[float, list[dict]]] = {}
+_DB_ONBELLEK_SURESI = 20
+
+
+def onbellek_temizle() -> None:
+    _DB_ONBELLEK.clear()
+
+
+def veritabanindaki_urunler(proje: Path, ayar: dict) -> list[dict]:
+    """Sitede eklenen ürünlerin katalog satırları (veritabanı -> katalog_ekleri).
+    Yerel SQLite dosyası henüz yoksa boş liste (salt okumak için veritabanı oluşturulmaz)."""
+    from sqlalchemy import select
+
+    from . import veritabani as vt
+    adres = vt.veritabani_adresi(proje, ayar)
+    if adres.startswith("sqlite:///") and not Path(adres.removeprefix("sqlite:///")).exists():
+        return []
+    onceki = _DB_ONBELLEK.get(adres)
+    if onceki and time.monotonic() - onceki[0] < _DB_ONBELLEK_SURESI:
+        return [dict(u) for u in onceki[1]]
+    with vt.baglan(adres).connect() as bag:
+        kayitlar = bag.execute(select(vt.katalog_ekleri).order_by(vt.katalog_ekleri.c.eklenme_zamani)).mappings().all()
+    urunler = []
+    for r in kayitlar:
+        s = {k: "" if v is None else str(v) for k, v in json.loads(r["satir"]).items()}
+        s.update(urun_id=r["urun_id"], _dosya=r["katalog_dosyasi"], _yer=f"veritabanı ({r['urun_id']})",
+                 _veritabaninda="1")
+        urunler.append(s)
+    _DB_ONBELLEK[adres] = (time.monotonic(), urunler)
+    return [dict(u) for u in urunler]
 
 
 # Mağaza ağırlık tablosundaki sütunlar (katalogda 'magaza' sütununa bunlardan biri yazılır)
@@ -161,7 +204,9 @@ def market_gruplari_bul(urunler: list[dict], tablo: dict) -> set[str]:
             | {s["grup"] for s in urunler if (s.get("magaza") or "").strip()})
 
 
-def kontrol_et(proje: Path, sessiz: bool = False) -> list[Bulgu]:
+def kontrol_et(proje: Path, sessiz: bool = False, ek_urunler: list[dict] | None = None) -> list[Bulgu]:
+    """Katalog + ayarlar kontrolü. ek_urunler: henüz kaydedilmemiş yeni satırlar (kaydetmeden
+    önce bunlarla birlikte kontrol etmek için)."""
     bulgular: list[Bulgu] = []
     ayar = ayarlari_oku(proje)
 
@@ -184,6 +229,10 @@ def kontrol_et(proje: Path, sessiz: bool = False) -> list[Bulgu]:
                 bulgular.append(Bulgu("HATA", dosya, f"eksik sütun(lar): {', '.join(eksik)}"))
                 continue
         urunler.extend(satirlar)
+    # Sitede eklenip veritabanına kaydedilmiş ürünler ve kaydedilmek istenen yeni satırlar
+    dosyada = {s["urun_id"] for s in urunler}
+    urunler.extend(u for u in veritabanindaki_urunler(proje, ayar) if u["urun_id"] not in dosyada)
+    urunler.extend(ek_urunler or [])
 
     il_tablosu = iller(ayar)
     gecerli_iller = [*il_tablosu, TUM_ILLER]

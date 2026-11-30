@@ -1,0 +1,5 @@
+{% macro il_secici(il, il_secenekleri, yol, ek="") -%}
+<div class="secici" role="group" aria-label="İl">
+  {% for kod, ad in il_secenekleri %}<a href="{{ yol }}?il={{ kod }}{{ ek }}" class="{{ 'secili' if kod == il else '' }}">{{ ad }}</a>{% endfor %}
+</div>
+{%- endmacro %}

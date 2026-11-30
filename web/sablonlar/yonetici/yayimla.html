@@ -1,0 +1,21 @@
+{% extends "yonetici/_taban.html" %}
+{% from "_parcalar.html" import mesajlar %}
+{% block yonetici %}
+<h1>📤 Hesapla ve yayımla</h1>
+{{ mesajlar(mesaj) }}
+<p>Fiyat girişi ya da ürün değişikliğinden sonra endeksi yeniden hesaplayıp yayımlayın. <b>Yayımlanan son hesaplama</b> herkese açık sayfalarda görünür.</p>
+<h2>Şu anki fiyatlarla (henüz yayımlanmadı)</h2>
+{% if canli %}
+<table style="max-width:620px"><tr><th>il</th><th>son hafta</th><th>genel endeks</th><th>haftalık %</th></tr>
+{% for r in canli %}<tr><td>{{ r.il }}</td><td>{{ r.donem }}</td><td class="s">{{ r.endeks }}</td><td class="s">{{ r.degisim }}</td></tr>{% endfor %}</table>
+{% else %}<p class="not">Hesaplanacak veri yok.</p>{% endif %}
+{% if uyarilar %}<details><summary>{{ uyarilar|length }} not</summary><ul>{% for u in uyarilar %}<li class="not">{{ u }}</li>{% endfor %}</ul></details>{% endif %}
+<form method="post" action="/yonetici/yayimla" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Hesaplanıyor…'">
+  <p><button class="ana" type="submit">Endeksi hesapla ve yayımla</button>
+     <a class="dugme" href="/yonetici/excel">Excel olarak indir</a></p>
+</form>
+<h2>Önceki hesaplamalar</h2>
+<div class="tablo-kap"><table><tr><th>no</th><th>zaman</th><th>son hafta</th><th>tür</th></tr>
+{% for g in gecmis %}<tr><td class="s">{{ g.hesaplama_id }}</td><td>{{ g.zaman }}</td><td>{{ g.son_hafta }}</td><td>{{ g.tur }}</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

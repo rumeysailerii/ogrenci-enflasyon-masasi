@@ -1,0 +1,47 @@
+{% extends "yonetici/_taban.html" %}
+{% block yonetici %}
+<h1>📘 Kısa kullanma kılavuzu</h1>
+<p>Bu panelden dört iş yapılır. Çoğu hafta yalnızca <b>1</b> ve <b>4</b> gerekir.</p>
+
+<div class="kutu">
+<h2 style="margin-top:0">1. Fiyat girmek — <a href="/yonetici/fiyat">✍️ Fiyat girişi</a></h2>
+<p>Otomatik çekilemeyen fiyatlar (BİM, A101, kantin, kira, ulaşım…) buradan girilir.</p>
+<ul>
+  <li><b>Tek tek:</b> İli seçin → ürünü seçin → tarihi ve <b>ödenen fiyatı</b> yazın → adınızı yazın → <b>kanıt</b> ekleyin
+    (raf/menü fotoğrafı ya da sayfa bağlantısı) → Kaydet.</li>
+  <li><b>Toplu (Excel):</b> “Excel şablonunu indir” deyin. Dosyada seçtiğiniz ilin ürünleri hazır gelir; yalnızca fiyatını
+    gördüklerinizin <b>ödenen fiyat</b> sütununu doldurun, diğer satırları boş bırakın. Sonra dosyayı yükleyin.
+    Tarih, adınız ve kanıt fotoğrafı yükleme formunda bir kez yazılabilir; boş satırlara uygulanır.</li>
+  <li>Rafta üstü çizili fiyat varsa: indirimli fiyat “ödenen”, üstü çizili “liste fiyatı”.</li>
+  <li>Paket katalogdakinden farklıysa (marka ya da gramaj değişmiş) <b>fiyatı girmeyin</b>; ürünü yeni ürün olarak ekleyin.</li>
+  <li>Yanlış girdiniz mi? Aynı sayfanın altındaki “Son girişler”den kaydı <b>geçersiz</b> yapın (silinmez, hesaba girmez).</li>
+</ul>
+</div>
+
+<div class="kutu">
+<h2 style="margin-top:0">2. Ürün eklemek — <a href="/yonetici/urunler">📦 Ürünler</a></h2>
+<ul>
+  <li><b>Tek ürün:</b> İl, işletme/market (şubesiyle), ürün adı (marka ve gramajıyla), grup, birim ve miktar → Ekle.</li>
+  <li><b>Toplu (Excel):</b> “Excel şablonunu indir” → her satıra bir ürün yazın → yükleyin. Bir satır hatalıysa
+    hiçbiri eklenmez ve hangi satırın neden hatalı olduğu yazılır.</li>
+  <li>Ürün <b>silinmez</b>; artık izlenmeyecekse “pasif” yapılır (geçmişi korunur).</li>
+  <li>Her ilde aynı fiyatla satılan ürünler (Spotify gibi) için il: <b>Tüm iller</b>.</li>
+</ul>
+</div>
+
+<div class="kutu">
+<h2 style="margin-top:0">3. Eksikleri görmek — <a href="/yonetici/eksik">🧩 Eksik veri</a></h2>
+<p>Seçilen haftada fiyatı olmayan ürünleri ve nedenini gösterir. <b>“Yalnız elle girilecekler”</b> kutusunu işaretleyin:
+  bu hafta gönüllülerin girmesi gereken fiyat listesi çıkar.</p>
+</div>
+
+<div class="kutu">
+<h2 style="margin-top:0">4. Yayımlamak — <a href="/yonetici/yayimla">📤 Hesapla ve yayımla</a></h2>
+<p>Fiyatlar girildikten sonra <b>“Endeksi hesapla ve yayımla”</b> düğmesine basın. Herkese açık sayfalar bir dakika içinde
+  yeni rakamları gösterir. Yayımlamadan önce aynı sayfada her ilin canlı (kaydedilmemiş) sonucunu görebilirsiniz.</p>
+</div>
+
+<p class="not">Haftalık otomatik fiyat çekimi (Yemeksepeti, Migros, ŞOK…) ekipteki bilgisayarda çalışır; burada yapılmaz.
+  Ayrıntılı yöntem: <a href="/yontem">Yöntem</a>.</p>
+<p><a class="dugme ana" href="/yonetici/fiyat">Fiyat girişine geç →</a></p>
+{% endblock %}

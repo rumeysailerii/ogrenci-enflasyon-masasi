@@ -48,9 +48,10 @@ def tr_sayi(x: float | None, basamak: int = 2, isaret: bool = False) -> str:
 
 
 def cizgi(df: pd.DataFrame, seri_sutunu: str | None, y_baslik: str, renkler: dict | None = None,
-          yukseklik: int = 320, x_baslik: str = "Hafta") -> alt.Chart:
-    """Tek eksenli çizgi grafiği; üzerine gelince haftayı ve değerleri gösterir."""
-    x = alt.X("donem:O", title=x_baslik, axis=alt.Axis(labelAngle=0))
+          yukseklik: int = 320, x_baslik: str = "Hafta", sira: list | None = None) -> alt.Chart:
+    """Tek eksenli çizgi grafiği; üzerine gelince haftayı ve değerleri gösterir.
+    sira: 'donem' değerleri okunur etiketse (ör. '30 Kas') eksendeki sırası."""
+    x = alt.X("donem:O", title=x_baslik, axis=alt.Axis(labelAngle=0), sort=sira if sira else "ascending")
     y = alt.Y("deger:Q", title=y_baslik, scale=alt.Scale(zero=False), axis=alt.Axis(format=",.1f"))
     renk = (alt.Color(f"{seri_sutunu}:N", title=None, legend=alt.Legend(orient="top", columns=2, labelLimit=0, symbolType="circle"),
                       scale=alt.Scale(domain=list(renkler), range=list(renkler.values())) if renkler else alt.Undefined)
@@ -152,6 +153,9 @@ def koyu_mu() -> bool:
     zemini o ayarla değil bu anahtarla değişir."""
     try:
         import streamlit as st
+        from streamlit import runtime
+        if not runtime.exists():        # Streamlit dışında (ör. internet sitesi): açık tema
+            return False
         return bool(st.session_state.get("koyu", False))
     except Exception:
         return False
@@ -289,11 +293,12 @@ def liste_html(satirlar: list[tuple]) -> str:
 
 def alan_grafigi(df: pd.DataFrame, renk: str, y_baslik: str | None = "Endeks (baz = 100)", x_baslik: str = "Hafta",
                  karsilastirma: pd.DataFrame | None = None, karsilastirma_adi: str = "",
-                 yukseklik: int = 260) -> alt.Chart:
+                 yukseklik: int = 260, sira: list | None = None) -> alt.Chart:
     """Tek serilik dolgulu çizgi (son değer etiketli). İsteğe bağlı gri karşılaştırma çizgisi.
-    df: donem, deger sütunları."""
+    df: donem, deger sütunları. sira: 'donem' okunur etiketse eksendeki sırası (son değer = sıranın sonu)."""
     r, g, b = (int(renk[i:i + 2], 16) for i in (1, 3, 5))
-    x = alt.X("donem:O", title=x_baslik, axis=alt.Axis(labelAngle=0, grid=False))
+    x = alt.X("donem:O", title=x_baslik, axis=alt.Axis(labelAngle=0, grid=False),
+              sort=sira if sira else "ascending")
     tum = pd.concat([df["deger"], karsilastirma["deger"]]) if karsilastirma is not None and not karsilastirma.empty \
         else df["deger"]
     alt_s, ust_s = float(tum.min()), float(tum.max())
@@ -309,7 +314,8 @@ def alan_grafigi(df: pd.DataFrame, renk: str, y_baslik: str | None = "Endeks (ba
                alt.GradientStop(color=f"rgba({r},{g},{b},0.22)", offset=1)])).encode(y2=alt.datum(alt_s - pay))
     cizgi_ = taban.mark_line(color=renk, strokeWidth=2.5)
     nokta = taban.mark_point(color=renk, filled=True, size=60, opacity=0.001).encode(tooltip=ipucu)
-    son = df.sort_values("donem").tail(1)
+    son = (df.assign(_s=df["donem"].map({d: i for i, d in enumerate(sira)})).sort_values("_s").drop(columns="_s")
+           if sira else df.sort_values("donem")).tail(1)
     son_nokta = alt.Chart(son).mark_point(color=renk, filled=True, size=70).encode(x=x, y=y)
     son_yazi = alt.Chart(son.assign(etiket=son["deger"].map(tr_sayi))).mark_text(
         align="right", dx=-8, dy=-12, fontSize=13, fontWeight=600, color=renk).encode(x=x, y=y, text="etiket:N")

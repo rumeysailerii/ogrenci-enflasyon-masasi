@@ -77,7 +77,13 @@ def excel_olustur(proje: Path, sonuc: dict | None = None, hedef: Path | None = N
     son_hafta = haftalik[(haftalik["donem"] == son) & haftalik["seviye"].isin(
         ["genel", "anket_kategorisi", "alt_kategori"])] if not haftalik.empty else haftalik
 
-    hedef = hedef or (proje / ayar["klasorler"]["raporlar"] / f"enflasyon_masasi_{son}.xlsx")
+    if hedef is None:
+        from .endeks import _bulut
+        klasor = proje / ayar["klasorler"]["raporlar"]
+        if _bulut():      # internetteki kopyada proje klasörü salt okunur
+            import tempfile
+            klasor = Path(tempfile.gettempdir()) / "enflasyon_raporlar"
+        hedef = klasor / f"enflasyon_masasi_{son}.xlsx"
     hedef.parent.mkdir(parents=True, exist_ok=True)
     with pd.ExcelWriter(hedef, engine="openpyxl") as yaz:
         ozet_bilgi.to_excel(yaz, sheet_name="Özet", index=False)

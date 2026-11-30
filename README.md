@@ -10,6 +10,8 @@ endeksi** hesaplayan yazılım.
   tarifeler…) ekip tarafından **yönetim ekranından** girilir.
 - Endeks **İstanbul, Ankara ve İzmir için ayrı ayrı** hesaplanır; ayrıca illerin
   birlikte serisi yayımlanır. Ekrandaki her sayfada il seçilebilir.
+- **İnternet sitesi** (Vercel, ücretsiz): herkese açık sonuçlar ve şifreli yönetici paneli (fiyat ve ürün
+  girişi tek tek ya da Excel ile, yayımlama). Kurulum: [docs/VERCEL.md](docs/VERCEL.md).
 - Endeks yöntemi, kamuya açıklanabilecek biçimde [docs/YONTEM.md](docs/YONTEM.md)
   dosyasında anlatılır.
 
@@ -53,7 +55,9 @@ enflasyon_masasi/
 │   ├── yonetim.py          yönetim ekranının arkasındaki işlemler
 │   ├── yetki.py            yönetici şifresi (yalnızca özeti saklanır)
 │   └── veritabani.py       tablolar (SQLite; PostgreSQL'e geçmeye hazır)
-├── pano/
+├── web/                    İNTERNET SİTESİ (Vercel): sonuçlar + şifreli yönetici paneli (docs/VERCEL.md)
+├── api/index.py            Vercel giriş noktası (vercel.json bütün adresleri buraya yönlendirir)
+├── pano/                   bilgisayardaki Streamlit panosu
 │   ├── app.py              ekran: menü ve yönetici girişi (buradan çalıştırılır)
 │   ├── okur.py             Sonuçlar sayfaları (salt okunur, yayımlanan endeks)
 │   ├── yonetici.py         Yönetici sayfaları (yalnız şifreyle giriş yapılınca)
@@ -92,7 +96,7 @@ uv venv --python 3.12 .venv
 ```
 
 ```bash
-uv pip install --python .venv/bin/python -r requirements.txt
+uv pip install --python .venv/bin/python -r requirements-yerel.txt
 ```
 
 **3) Kontrol.** Katalog ve ayarlar tutarlı mı, testler geçiyor mu?

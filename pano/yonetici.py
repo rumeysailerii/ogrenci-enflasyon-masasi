@@ -121,17 +121,25 @@ def sayfa_manuel():
                     _hata_goster(e)
 
     with toplu:
-        st.write("Ekipler şablonu doldurup buradan yükleyebilir. Türkçe Excel'in **;** ayırıcısı ve **virgüllü** "
-                 "fiyatlar (15,50) kabul edilir. Tarih biçimi: **YYYY-AA-GG** (ör. 2026-11-24).")
-        sablon = (PROJE / "manuel_giris/sablon.csv").read_bytes()
-        st.download_button("Boş şablonu indir", sablon, file_name="manuel_giris_sablon.csv", mime="text/csv")
-        yukle = st.file_uploader("Doldurulmuş CSV", type=["csv"], key="csv")
+        st.write("**Excel şablonunu indirin**: seçili ilin elle girilecek ürünleri hazır gelir. Fiyatını gördüğünüz "
+                 "satırlara *ödenen fiyatı* yazın (fiyatı boş satırlar atlanır) ve dosyayı yükleyin.")
+        st.download_button("Excel şablonunu indir", y.manuel_excel_sablonu(PROJE, il),
+                           file_name=f"fiyat_girisi_{il}.xlsx",
+                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        yukle = st.file_uploader("Doldurulmuş Excel", type=["xlsx"], key="toplu_excel")
+        c1, c2, c3 = st.columns(3)
+        t_tarih = c1.date_input("Tarih (tabloda boşsa)", value=date.today(), max_value=date.today(), format="DD.MM.YYYY")
+        t_kisi = c2.text_input("Giren kişi (tabloda boşsa)")
+        t_kanit = c3.text_input("Kanıt bağlantısı (tabloda boşsa)")
         if yukle is not None and st.button("Dosyayı işle", type="primary"):
-            sonuc = y.manuel_csv_yukle(PROJE, yukle.getvalue())
-            df = pd.DataFrame(sonuc)
-            basarili = (df["sonuc"] != "HATA").sum() if len(df) else 0
-            (st.success if basarili == len(df) else st.warning)(f"{basarili}/{len(df)} satır kaydedildi.")
-            st.dataframe(df, hide_index=True, width="stretch")
+            try:
+                sonuc = y.manuel_tablo_yukle(PROJE, yukle.getvalue(), yukle.name, t_tarih, t_kisi, t_kanit)
+                df = pd.DataFrame(sonuc)
+                basarili = (df["sonuc"] != "HATA").sum()
+                (st.success if basarili == len(df) else st.warning)(f"{basarili}/{len(df)} satır kaydedildi.")
+                st.dataframe(df, hide_index=True, width="stretch")
+            except y.GirisHatasi as e:
+                _hata_goster(e)
 
     with son:
         kayitlar = y.son_manuel_girisler(PROJE)
