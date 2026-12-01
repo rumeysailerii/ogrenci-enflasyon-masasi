@@ -1,14 +1,14 @@
 """
-Market Fiyatı (marketfiyati.org.tr, TÜBİTAK BİLGEM) adaptörü — İSKELET.
+Market Fiyatı (marketfiyati.org.tr, TÜBİTAK BİLGEM) adaptörü (henüz kullanılmıyor).
 
 DURUM (2026-11-23): Sitenin Kullanım Koşulları, içeriğin TÜBİTAK BİLGEM'in
-YAZILI İZNİ olmadan kopyalanmasını, işlenmesini, herhangi bir şekilde
+yazılı izni olmadan kopyalanmasını, işlenmesini, herhangi bir şekilde
 kullanılmasını ve kaynak kodunun çıkarılmasını yasaklıyor. Bu yüzden:
 
   * Bu adaptör, config/ayarlar.yaml içinde
         marketfiyati:
           yazili_izin: true
-    yazılana kadar siteye HİÇBİR İSTEK GÖNDERMEZ.
+    yazılana kadar siteye hiç istek göndermez.
   * İzin talebi taslağı: docs/marketfiyati_izin_talebi.md
   * İzin yazısında resmî bir API / veri seti erişimi istendi. İzin ve erişim
     yöntemi gelince `_cek` fonksiyonu o yönteme göre yazılacak; sitenin iç

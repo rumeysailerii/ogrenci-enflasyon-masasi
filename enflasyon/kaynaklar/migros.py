@@ -1,7 +1,7 @@
 """
 Migros Sanal Market adaptörü (katalogda platform = migros).
 
-NASIL ÇALIŞIYOR? (2026-11-23 itibarıyla incelendi)
+Nasıl çalışıyor? (2026-11-23 itibarıyla incelendi)
 Market ürünlerinde "sayfa" = tek bir ürün sayfası. Katalogdaki kaynak_url
 ör. https://www.migros.com.tr/filiz-spaghetti-makarna-500-g-p-4cc1d4
 
@@ -18,12 +18,11 @@ Market ürünlerinde "sayfa" = tek bir ürün sayfası. Katalogdaki kaynak_url
   * Fiyatlar teslimatı yapan mağazaya göre değişebiliyor ("generalInformation").
     Konum seçmeden istek atıldığında site varsayılan bir mağaza (storeId)
     kullanıyor; storeId her çekimde ham veriye (sayfa_bilgisi) kaydedilir.
-    (Mağaza değişince otomatik uyarı: TODO — Adım 5 raporlarında.)
   * "Net Miktar" açıklamaya yazılır; katalogdaki gramajdan farklıysa eşleştirme
     ürünü "urun_degisti" işaretler (küçülen paket / shrinkflation kontrolü).
   * API'ye ulaşılamazsa yedek: ürün sayfasındaki schema.org (ld+json) "price".
 
-MAĞAZA SEÇİMİ (2026-12-02 itibarıyla incelendi)
+Mağaza seçimi (2026-12-02 itibarıyla incelendi)
 İstanbul dışındaki iller için fiyat belirli bir Migros mağazasından alınır. Katalogdaki
 kaynak_url'nin sonuna mağaza ("Tıkla Gel Al" teslim noktası) numarası eklenir:
     https://www.migros.com.tr/filiz-spaghetti-makarna-500-g-p-4cc1d4?magaza=4214
@@ -36,7 +35,7 @@ başka bir ilin mağazasıyla karışmaz. Bilinen teslim noktaları:
     4214 = KARANFİL SK KIZILAY ANKARA M (Meşrutiyet Mh. Karanfil Sk, Çankaya)
     4255 = EGE ÜNİVERSİTESİ KAMPÜS M (Erzene Mh., Bornova/İzmir)
 
-YEDEK MAĞAZA (2026-12-01)
+Yedek mağaza (2026-12-01)
 Ürün seçili mağazada (ya da mağazasız ürünlerde sitenin varsayılan deposunda) stokta
 yoksa ya da o mağaza ürünü satmıyorsa, ayarlar.yaml -> cekim.migros_yedek_magazalar
 listesindeki yakın mağazalar sırayla denenir; stokta bulunan ilk mağazanın fiyatı alınır

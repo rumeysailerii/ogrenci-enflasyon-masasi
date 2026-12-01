@@ -84,7 +84,14 @@ def main(argv: list[str] | None = None) -> int:
     vt_ = alt.add_parser("veritabani-tasi", help="yerel SQLite verisini Supabase'e (ENFLASYON_DB_ADRES) kopyala")
     vt_.add_argument("--uzerine", action="store_true", help="hedefte veri varsa SİLİP yeniden kopyala")
     alt.add_parser("yonetici-sifresi", help="yönetici ekranının şifresini belirle/değiştir (.env'e özeti yazılır)")
+    alt.add_parser("urunleri-dosyaya-tasi", help="sitede eklenen ürünleri katalog CSV'lerine yaz")
     a = p.parse_args(argv)
+
+    if a.komut == "urunleri-dosyaya-tasi":
+        from .yonetim import veritabanindaki_urunleri_dosyalara_tasi
+        tasinan = veritabanindaki_urunleri_dosyalara_tasi(PROJE)
+        print(f"{len(tasinan)} ürün katalog dosyalarına yazıldı.", *tasinan, sep="\n  ")
+        return 0
 
     if a.komut == "yonetici-sifresi":
         from getpass import getpass
@@ -100,7 +107,6 @@ def main(argv: list[str] | None = None) -> int:
             print(e)
             return 1
         print("Kaydedildi:", ozeti_kaydet(PROJE, ozet), "(yalnızca özet; şifrenin kendisi yazılmadı)")
-        print("Açık olan yönetici panosunu yeniden başlatın.")
         return 0
 
     if a.komut == "veritabani-durum":

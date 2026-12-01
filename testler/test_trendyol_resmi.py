@@ -1,5 +1,5 @@
 """
-Trendyol Go ve resmi site (Köfteci Yusuf) testleri — siteye GİTMEZ,
+Trendyol Go ve resmi site (Köfteci Yusuf) testleri. Siteye gitmez,
 2026-11-23'te kaydedilmiş sayfaları kullanır.
 """
 import gzip
@@ -93,7 +93,7 @@ def test_eslestirme(ayar, katalog, urun_id, kaynak, beklenen_ad):
 
 
 def test_helvaci_ali_boy_belirsizligi_insana_sorulur(ayar, katalog):
-    # Onaydan ÖNCEKİ katalog satırı: 100 cc ve 200 cc sürümleri çok benzer,
+    # Onaydan önceki katalog satırı: 100 cc ve 200 cc sürümleri çok benzer,
     # bu yüzden ad ile otomatik kabul edilmemeli
     urun = dict(katalog["helvaci_ali__dondurmali_cennet_camuru_100_g"],
                 menu_adi="Dondurmalı Cennet Çamuru (100 g)", site_urun_kodu="")

@@ -32,7 +32,7 @@ Dönem:       ISO hafta (ör. 2026-W48). Baz dönem = ayarlar.yaml → endeks.ba
    katıldığı hafta bağlı olduğu üst düğümün o haftaki değeriyle başlar ("yeni"); böylece
    üst endekste yapay sıçrama olmaz.
 
-7) İller: Yukarıdaki hesap HER İL İÇİN AYRI yapılır (İstanbul, Ankara, İzmir; ayarlar.yaml →
+7) İller: Yukarıdaki hesap her il için ayrı yapılır (İstanbul, Ankara, İzmir; ayarlar.yaml →
    iller). Bir ilin ağacında o ilin ürünleri ve her ilde geçerli ('tum') ürünler bulunur.
    "Tüm iller" serisi (il kodu 'tum'), her düzeyde (genel, kategori, alt kategori, grup)
    illerin endekslerinin il ağırlıklarıyla ZİNCİRLEME ortalamasıdır:

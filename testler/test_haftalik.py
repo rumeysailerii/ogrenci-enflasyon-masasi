@@ -1,6 +1,6 @@
 """
-Adım 5 testleri: site bazlı kibar bekleme, eksik veri raporu, Excel, haftalık iş.
-Hepsi projenin GEÇİCİ bir kopyasında çalışır; siteye istek atılmaz.
+Haftalık iş testleri: site bazlı kibar bekleme, eksik veri raporu, Excel, haftalık iş.
+Hepsi projenin geçici bir kopyasında çalışır; siteye istek atılmaz.
 """
 import shutil
 from datetime import date

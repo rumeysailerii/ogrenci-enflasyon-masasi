@@ -1,7 +1,7 @@
 """
 Yemeksepeti adaptörü.
 
-NASIL ÇALIŞIYOR? (2026-11-23 itibarıyla incelendi)
+Nasıl çalışıyor? (2026-11-23 itibarıyla incelendi)
 Yemeksepeti restoran sayfası, menünün tamamını sayfanın HTML'inin içine
 gömülü JSON olarak gönderiyor (sunucu tarafında hazırlanmış "Apollo" verisi):
 

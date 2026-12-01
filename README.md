@@ -1,95 +1,41 @@
 # Öğrenci Enflasyon Masası
 
-Üniversite öğrencilerinin yaşadığı fiyat artışını ölçmek için öğrencilerin sık
-aldığı ürünlerin fiyatlarını her hafta toplayan, saklayan ve bir **fiyat
-endeksi** hesaplayan yazılım.
+Üniversite öğrencilerinin sık aldığı ürünlerin fiyatlarını her hafta topluyor ve
+bunlardan öğrenciye özel bir fiyat endeksi hesaplıyoruz.
 
-- Restoran ve kafe menüleri (Yemeksepeti, Trendyol Go, işletmelerin kendi siteleri)
-  ile market ürünleri (Migros, ŞOK) **otomatik** çekilir.
-- Otomatik çekilemeyenler (BİM, A101, CarrefourSA, kantin, KYK, İstanbulkart,
-  tarifeler…) ekip tarafından **yönetim ekranından** girilir.
-- Endeks **İstanbul, Ankara ve İzmir için ayrı ayrı** hesaplanır; ayrıca illerin
-  birlikte serisi yayımlanır. Ekrandaki her sayfada il seçilebilir.
-- **İnternet sitesi** (Vercel, ücretsiz): herkese açık sonuçlar ve şifreli yönetici paneli (fiyat ve ürün
-  girişi tek tek ya da Excel ile, yayımlama). Kurulum: [docs/VERCEL.md](docs/VERCEL.md).
-- Endeks yöntemi, kamuya açıklanabilecek biçimde [docs/YONTEM.md](docs/YONTEM.md)
-  dosyasında anlatılır.
+- Restoran/kafe menüleri (Yemeksepeti, Trendyol Go, işletmelerin kendi siteleri) ve
+  Migros, ŞOK ürünleri otomatik çekiliyor.
+- Otomatik çekilemeyenler (BİM, A101, CarrefourSA, kantin, KYK, ulaşım kartları,
+  kira…) sitedeki yönetici panelinden elle giriliyor.
+- Endeks İstanbul, Ankara ve İzmir için ayrı hesaplanıyor, ayrıca üç ilin ortak
+  serisi var.
+- Sonuçlar Vercel'deki sitede yayımlanıyor; aynı sitede şifreli bir yönetici
+  paneli var. Kurulum: [docs/VERCEL.md](docs/VERCEL.md).
+- Yöntemin uzun anlatımı: [docs/YONTEM.md](docs/YONTEM.md).
 
----
-
-## İçindekiler
-1. [Klasör yapısı](#1-klasör-yapısı)
-2. [Kurulum](#2-kurulum)
-3. [Her hafta ne olur?](#3-her-hafta-ne-olur)
-4. [Otomatik zamanlama](#4-otomatik-zamanlama) · [Supabase](#4b-supabase-ortak-veritabanı)
-5. [Ekran: sonuçlar ve yönetici bölümü](#5-ekran-sonuçlar-herkese-açık-yönetici-bölümü-şifreli)
-6. [Ekibin yaptığı işler](#6-ekibin-yaptığı-işler)
-7. [Komutlar](#7-komutlar)
-8. [Yeni bir veri kaynağı eklemek](#8-yeni-bir-veri-kaynağı-eklemek)
-9. [Endeksi nasıl hesaplıyoruz?](#9-endeksi-nasıl-hesaplıyoruz-özet)
-10. [Veri kaynakları ve hukuki notlar](#10-veri-kaynakları-ve-hukuki-notlar)
-11. [Sık karşılaşılan durumlar](#11-sık-karşılaşılan-durumlar)
-12. [Açık işler](#12-açık-işler)
-
----
-
-## 1. Klasör yapısı
+## Klasörler
 
 ```
-enflasyon_masasi/
-├── config/                 ← EKİBİN DÜZENLEDİĞİ dosyalar (yönetim ekranından da düzenlenir)
-│   ├── ayarlar.yaml        genel ayarlar, iller ve il ağırlıkları, kategori ağırlıkları, endeks ve çekim ayarları
-│   ├── gruplar.csv         ürün grupları → alt kategori → anket kategorisi, grup ağırlıkları
-│   ├── magaza_agirliklari.csv   market gruplarında BİM/A101/ŞOK/Migros/CarrefourSA payları
-│   └── katalog/            izlenen ürünler (her satır sabit tanımlı tek bir ürün)
-├── manuel_giris/sablon.csv toplu manuel giriş şablonu
-├── enflasyon/              PROGRAM KODU
-│   ├── kaynaklar/          her veri kaynağı için bir "adaptör" (yemeksepeti.py, migros.py …)
-│   ├── cekim.py            çekim akışı (kibar tempo, ham veri kaydı, eşleştirme)
-│   ├── eslestirme.py       menüdeki adı katalogla eşleştirme, gramaj ve sıcak/soğuk kontrolü
-│   ├── endeks.py           endeks hesabı (Jevons + Laspeyres)
-│   ├── agirliklar.py       ürün ağırlıkları ve kapsama
-│   ├── raporlar.py         eksik veri raporu
-│   ├── disa_aktar.py       Excel dışa aktarımı
-│   ├── haftalik.py         haftalık iş (çekim → endeks → rapor → Excel)
-│   ├── yonetim.py          yönetim ekranının arkasındaki işlemler
-│   ├── yetki.py            yönetici şifresi (yalnızca özeti saklanır)
-│   └── veritabani.py       tablolar (SQLite; PostgreSQL'e geçmeye hazır)
-├── web/                    İNTERNET SİTESİ (Vercel): sonuçlar + şifreli yönetici paneli (docs/VERCEL.md)
-├── api/index.py            Vercel giriş noktası (vercel.json bütün adresleri buraya yönlendirir)
-├── pano/                   bilgisayardaki Streamlit panosu
-│   ├── app.py              ekran: menü ve yönetici girişi (buradan çalıştırılır)
-│   ├── okur.py             Sonuçlar sayfaları (salt okunur, yayımlanan endeks)
-│   ├── yonetici.py         Yönetici sayfaları (yalnız şifreyle giriş yapılınca)
-│   └── ortak.py            ortak grafik/okuma kodu
-├── zamanlama/              haftalık işi otomatik çalıştırma betikleri
-├── testler/                otomatik testler (siteye gitmeden çalışır)
-├── docs/                   yöntem notu, tasarım, TÜBİTAK izin talebi taslağı
-├── db/schema.sql           veritabanı şemasının okunabilir hali
-└── veri/                   PROGRAMIN ÜRETTİĞİ her şey
-    ├── enflasyon.db        veritabanı
-    ├── ham/<tarih>/        her çekimde sayfada bulunan bütün ürünler (JSON)
-    ├── belgeler/<tarih>/   manuel girişlerin kanıt fotoğrafları/PDF'leri
-    ├── raporlar/           endeks CSV'leri, eksik veri raporları, Excel dosyaları
-    └── loglar/             çalışma kayıtları
+config/        ayarlar.yaml, gruplar.csv, magaza_agirliklari.csv, katalog/*.csv (izlenen ürünler)
+enflasyon/     fiyat çekme, eşleştirme, endeks, raporlar, veritabanı
+  kaynaklar/   her site için bir okuyucu (yemeksepeti.py, migros.py, …)
+web/           site: sonuç sayfaları ve yönetici paneli (FastAPI + Jinja)
+api/index.py   Vercel giriş noktası
+zamanlama/     haftalık işi otomatik çalıştıran betikler
+testler/       testler (internete çıkmaz, kayıtlı sayfalarla çalışır)
+docs/          yöntem notu, Vercel kurulumu, marketfiyati izin yazısı taslağı
+db/            şemanın okunabilir hali, salt okunur kullanıcı betiği
+veri/          programın ürettikleri: enflasyon.db, ham/, belgeler/, raporlar/, loglar/
 ```
 
-**Kural:** `config/` ekibin, `enflasyon/` kodun, `veri/` programın. `veri/`
-klasörünü silmeyin ve düzenli yedekleyin (en azından `enflasyon.db` ve `belgeler/`).
+`config/` ekibin, `veri/` programındır. `veri/` klasörünü silmeyin, düzenli yedekleyin
+(en azından `enflasyon.db` ve `belgeler/`).
 
----
-
-## 2. Kurulum
-
-macOS için anlatılmıştır; Windows ve Linux'ta komutlar benzerdir.
-
-**1) Python araç kutusu (uv).** Bilgisayarda Python yoksa en kolay yol `uv`:
+## Kurulum
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
-
-**2) Proje ortamı.** Proje klasöründe (`enflasyon_masasi/`):
 
 ```bash
 uv venv --python 3.12 .venv
@@ -99,7 +45,7 @@ uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python -r requirements-yerel.txt
 ```
 
-**3) Kontrol.** Katalog ve ayarlar tutarlı mı, testler geçiyor mu?
+Kontrol ve testler:
 
 ```bash
 .venv/bin/python -m enflasyon kontrol
@@ -109,377 +55,226 @@ uv pip install --python .venv/bin/python -r requirements-yerel.txt
 .venv/bin/python -m pytest testler -q
 ```
 
-> Proje klasörünü başka bir yere taşırsanız `.venv` klasörünü silip 2. adımı
-> yeniden yapın (sanal ortam eski klasörün yolunu içerir).
+Klasörü taşırsanız `.venv`'i silip yeniden kurun. Bir site yapısını değiştirip gömülü
+veri bulunamazsa program Playwright ile dener; bunun için bir kez
+`.venv/bin/playwright install chromium` çalıştırın.
 
-**İsteğe bağlı:** Bir site yapısını değiştirir de gömülü veri bulunamazsa program
-gerçek tarayıcıyla (Playwright) dener. Bunun için bir kez:
-
-```bash
-.venv/bin/playwright install chromium
-```
-
----
-
-## 3. Her hafta ne olur?
-
-Tek komut her şeyi sırayla yapar:
+## Haftalık iş
 
 ```bash
 .venv/bin/python -m enflasyon haftalik
 ```
 
-1. **Haftalık çekim** — bütün otomatik kaynaklardan fiyatlar çekilir. Her siteye
-   45–90 saniyede bir istek gider; siteler paralel ilerler. Toplam ~40 dakika.
-   Bir site bot korumasıyla engellerse o sitenin kalanı o hafta atlanır (zorlanmaz).
-2. **Aylık çekim** — aylık izlenen otomatik ürün varsa ve bu ay yapılmadıysa.
-3. **Endeks** hesaplanır ve numaralanarak kaydedilir.
-4. **Eksik veri raporu** yazılır (`veri/raporlar/eksik_veri_<hafta>.csv`):
-   fiyatı gelmeyen ürünler ve nedenleri, gönüllülerin girmesi gereken fiyatlar.
-5. **Excel** dosyası oluşturulur (`veri/raporlar/enflasyon_masasi_<hafta>.xlsx`).
+Sırasıyla: otomatik kaynaklardan çekim (her siteye 45–90 sn arayla istek, toplam ~40 dk;
+bot korumasına takılan sitenin kalanı o hafta atlanır), varsa aylık çekim, endeks
+hesabı, eksik veri raporu (`veri/raporlar/eksik_veri_<hafta>.csv`) ve Excel çıktısı.
+Bir adım hata verirse diğerleri yine çalışır. Kayıtlar `veri/loglar/` altında.
 
-Çıktı ayrıca `veri/loglar/` altına yazılır. Bir adım hata verirse diğerleri yine
-çalışır; sonda özet basılır.
-
-**Ne zaman çalıştırmalı?** Hafta içi **gündüz** (ör. salı 11:00). Gece
-çalıştırılırsa marketlerde birçok ürün "stokta yok", restoranlar "kapalı" görünür
-ve bu ürünler o hafta endekse giremez.
-
-**Deneme için:** `--test` ile çalıştırılan çekimler "test" olarak işaretlenir ve
+Gündüz çalıştırın (ör. salı 11:00). Gece marketlerde çok ürün "stokta yok",
+restoranlar "kapalı" görünür. Denemeler için `--test` kullanın; test çekimleri
 yayımlanan endekse girmez.
 
----
+### Zamanlama
 
-## 4. Otomatik zamanlama
-
-**Önerimiz: ekipten birinin sürekli açık duran bilgisayarında macOS `launchd`.**
-
-| Seçenek | Uygun mu? | Neden |
-|---|---|---|
-| **launchd (macOS) / cron (Linux)** | ✅ Önerilen | Ev/okul internetinden çalışır; bilgisayar o saatte uykudaysa launchd uyanınca çalıştırır. |
-| GitHub Actions | ❌ | Bulut sunucularının IP adresleri Yemeksepeti'nin bot koruması tarafından büyük olasılıkla engellenir. |
-| APScheduler | ➖ | Programın sürekli açık kalmasını gerektirir; launchd/cron daha basit ve dayanıklı. |
-
-**Kurmak (macOS):** her salı 11:00 için:
+Ekipten birinin sürekli açık bilgisayarında launchd (macOS) ya da cron ile.
+GitHub Actions'ı denemedik çünkü bulut IP'leri Yemeksepeti'nin bot korumasına takılıyor.
 
 ```bash
 bash zamanlama/kur_macos.sh
 ```
 
-Gün ve saati değiştirmek için (0=Pazar … 2=Salı … 6=Cumartesi):
+Gün/saat değiştirmek için (0=Pazar … 6=Cumartesi):
 
 ```bash
 GUN=3 SAAT=12 bash zamanlama/kur_macos.sh
 ```
 
-Kaldırmak için:
+Kaldırmak:
 
 ```bash
 bash zamanlama/kur_macos.sh kaldir
 ```
 
-**Linux / cron** (her salı 11:00), `crontab -e` ile şu satırı ekleyin
-(yolu kendi klasörünüze göre düzeltin):
+Linux'ta `crontab -e`:
 
 ```
-0 11 * * 2 /bin/bash "/yol/enflasyon_masasi/zamanlama/haftalik_calistir.sh"
+0 11 * * 2 /bin/bash "/yol/ogrenci-enflasyon-masasi/zamanlama/haftalik_calistir.sh"
 ```
 
----
+## Veritabanı (Supabase)
 
-## 4b. Supabase (ortak veritabanı)
+Varsayılan olarak veri `veri/enflasyon.db` (SQLite) dosyasında durur. Ekip ortak
+çalıştığı için Supabase'teki PostgreSQL'i kullanıyoruz; kod aynı, sadece adres değişiyor.
 
-Varsayılan olarak veriler bilgisayardaki `veri/enflasyon.db` (SQLite) dosyasında
-tutulur. Ekipte birden fazla kişi aynı veriye bağlanacaksa veritabanı
-**Supabase**'teki PostgreSQL'e taşınır. Kod değişmez; yalnızca adres değişir.
+1. Supabase'de proje açın. Project → Connect → Session pooler adresini alın.
+2. `.env.ornek`'i `.env` olarak kopyalayıp adresi yazın:
+   ```
+   ENFLASYON_DB_ADRES=postgresql://postgres.PROJE_KODU:SIFRE@aws-0-BOLGE.pooler.supabase.com:5432/postgres
+   ```
+   `.env` git'e girmez; şifreyi başka bir yere yazmayın.
+3. Bağlantıyı deneyin (tablolar ilk bağlantıda oluşur):
+   ```bash
+   .venv/bin/python -m enflasyon veritabani-durum
+   ```
+4. Eski yerel veriyi bir kez taşıyın:
+   ```bash
+   .venv/bin/python -m enflasyon veritabani-tasi
+   ```
 
-**1) Supabase projesi.** supabase.com'da proje oluşturun (bölge: Frankfurt/eu-central
-önerilir). Veritabanı şifresini bir şifre yöneticisinde saklayın.
+Program bütün tablolarda Row Level Security'yi açar ve kural tanımlamaz; yani
+Supabase'in `anon` anahtarıyla REST üzerinden tablolara erişilemez. Ham sayfalar
+(`veri/ham/`) ve kanıtlar (`veri/belgeler/`) çekimi yapan bilgisayarda kalır. Ücretsiz
+Supabase projesi bir hafta kullanılmazsa durur; panelden "Restore" ile açılır.
 
-**2) Bağlantı adresi.** Project → **Connect** → **Session pooler** adresini kopyalayın.
-Proje klasöründe `.env.ornek` dosyasının kopyasını `.env` adıyla oluşturun ve adresi
-yazın (`[YOUR-PASSWORD]` yerine şifreniz):
+## Site
 
-```
-ENFLASYON_DB_ADRES=postgresql://postgres.PROJE_KODU:SIFRE@aws-0-BOLGE.pooler.supabase.com:5432/postgres
-```
-
-`.env` dosyası git'e **girmez**. Şifreyi koda, `ayarlar.yaml`'a, sohbete ya da
-mesajlara yazmayın.
-
-**3) Bağlantıyı deneyin.** Tablolar ilk bağlantıda otomatik oluşturulur:
+Yerelde:
 
 ```bash
-.venv/bin/python -m enflasyon veritabani-durum
+.venv/bin/uvicorn web.uygulama:app --reload
 ```
 
-**4) Mevcut verileri taşıyın** (yerel SQLite → Supabase, bir kez):
+Sonuç sayfaları (genel bakış, kira, dışarıda yeme-içme, market, kategoriler, aylık
+değişim, yöntem, veriyi indir) herkese açık ve salt okunur: veritabanına "READ ONLY"
+bağlanır ve sadece yayımlanan son hesaplamayı gösterir. Gönüllü adları, kanıtlar ve
+yayımlanmamış fiyatlar görünmez.
 
-```bash
-.venv/bin/python -m enflasyon veritabani-tasi
-```
-
-Bundan sonra çekim, endeks ve ekran Supabase'i kullanır. Ekranın sol üstünde hangi
-veritabanına bağlı olduğu yazar. `.env` satırının başına `#` koyarsanız yeniden yerel
-SQLite'a dönülür.
-
-**Güvenlik:** Program Supabase'de bütün tablolarda **Row Level Security**'yi açar ve
-hiçbir erişim kuralı tanımlamaz. Böylece Supabase'in herkese açık `anon` anahtarıyla
-REST API üzerinden tablolara erişilemez. Program, tabloların sahibi olan veritabanı
-kullanıcısıyla doğrudan bağlandığı için etkilenmez.
-
-**Bilinmesi gerekenler:**
-- Ham sayfa kayıtları (`veri/ham/`) ve manuel giriş kanıtları (`veri/belgeler/`)
-  hâlâ çekimi yapan bilgisayarda durur; düzenli yedekleyin.
-- Ücretsiz Supabase projeleri bir hafta hiç kullanılmazsa duraklatılır; haftalık
-  çekim düzenli çalıştığı sürece sorun olmaz. Duraklarsa Supabase panelinden
-  "Restore" ile açılır.
-
----
-
-## 5. Ekran: sonuçlar herkese açık, yönetici bölümü şifreli
-
-Tek ekran, tek adres:
-
-```bash
-.venv/bin/streamlit run pano/app.py --server.port 8501 --client.toolbarMode viewer
-```
-
-Tarayıcıda **http://localhost:8501** açılır. Menüde iki bölüm vardır:
-
-| Bölüm | Kim | Ne yapar |
-|---|---|---|
-| **Sonuçlar** | herkes | **Salt okunur.** Yalnızca yayımlanan (kaydedilmiş) son hesaplamayı gösterir. Veri girişi, ayar, yeniden hesaplama yoktur. |
-| **Yönetici** | ekip | **Şifre ister.** Giriş yapılınca menüye yönetici sayfaları eklenir; her yönetici sayfasının üstünde turuncu **"Yönetici paneli"** şeridi vardır. Giriş yapılmadan bu sayfalar menüde de adres çubuğunda da yoktur. Sol üstte **Çıkış yap**. |
-
-### Yönetici şifresi
-
-İlk kez (ve değiştirmek için) proje klasöründe çalıştırın. Şifre ekranda görünmez;
-`.env` dosyasına yalnızca **özeti** yazılır (şifrenin kendisi hiçbir yerde saklanmaz):
+Yönetici paneli (`/yonetici`) şifreli: fiyat girişi (tek tek ya da Excel), ürün ekleme,
+eksik veri ve "hesapla ve yayımla". Şifreyi belirlemek/değiştirmek için:
 
 ```bash
 .venv/bin/python -m enflasyon yonetici-sifresi
 ```
 
-Şifreyi ekipte güvenli bir yoldan paylaşın (mesajlaşma grubuna düz metin yazmayın).
+`.env`'e sadece şifrenin özeti yazılır. Paneli tamamen kapatmak için
+`ENFLASYON_YONETICI_KAPALI=1`.
 
-### Sonuçlar bölümü neden güvenli?
+Ağırlıklar (kategori, grup, mağaza payları) `config/` altındaki dosyalardan
+düzenlenir; düzenledikten sonra `kontrol` çalıştırın.
 
-- Veritabanına **salt okunur** bağlanır: PostgreSQL oturumu "READ ONLY" açılır, SQLite
-  dosyası salt okunur açılır. Kodda bir hata olsa bile yazma denemesini veritabanı reddeder.
-- Yalnızca **yayımlanan** hesaplamayı okur (test çekimleri ve liste fiyatı yan serisi hariç).
-  Gönüllü adları, kanıt fotoğrafları, kaydedilmemiş fiyatlar görünmez.
-- **İnternete açarken** (ör. Streamlit Community Cloud) o kopyada `ENFLASYON_YONETICI_KAPALI=1`
-  yapın: yönetici bölümü hiç görünmez. `ENFLASYON_OKUR_DB_ADRES` ile yalnızca SELECT yetkisi olan
-  ayrı bir veritabanı kullanıcısı verin. Şifre kilidi, ekranın yanlışlıkla açılmasına karşı basit
-  bir korumadır; yönetici bölümünü internete açmak için yeterli değildir.
-  Adım adım kurulum: [docs/YAYIN.md](docs/YAYIN.md) (salt okunur kullanıcı: `db/okur_kullanici.sql`).
+## Ekipte kim ne yapıyor
 
-### Sonuçlar sayfaları (herkes)
+Gönüllüler, her hafta:
+1. Panelde Eksik veri sayfasındaki "yalnız manuel girilecekler" listesine bakar.
+2. BİM, A101, CarrefourSA ve diğer manuel ürünlerin fiyatını rafta ya da sitesinde
+   görüp Fiyat girişi sayfasından girer. Kanıt olarak fotoğraf ya da bağlantı ekler.
+3. Rafta üstü çizili fiyat varsa ikisini de girer (indirimli = ödenen, üstü çizili = liste).
+4. Ürün katalogdakinden farklıysa (marka, gramaj) girmez, ürünü tanımlayan kişiye söyler.
+   Başka bir araçla toplanmış fiyatlar manuel giriş olarak kullanılmaz.
 
-| Sayfa | İçerik |
-|---|---|
-| 📈 Genel bakış | Genel endeks, haftalık ve aylık değişim, kategori grafiği, bu haftanın kategori tablosu. |
-| 📊 Kategoriler ve gruplar | Seçilen kategorinin alt kategorileri ve grupları (grafik + tablo). |
-| 🗓️ Aylık değişim | Aylık ortalama endeks, aylık ve yıllık değişim. |
-| 📐 Yöntem | Endeksin sade dille anlatımı ve veri kaynakları. |
-| ⬇️ Veriyi indir | Yayımlanan hesaplamanın haftalık ve aylık CSV'si (hesaplama numarasıyla). |
+Sorumlu, her hafta:
+1. Belirsiz eşleşmeleri kontrol eder: `onay-listesi` ile CSV üretir, "evet" yazıp `onayla` ile işler.
+2. Panelden "Hesapla ve yayımla".
 
-### Yönetici sayfaları (şifreyle)
+Katalogdaki her ürünün `il` sütunu dolu olmalı: `istanbul`, `ankara`, `izmir` ya da her
+yerde aynı fiyatlı ürünler (Spotify, Netflix…) için `tum`. Aynı ürün başka ilde de
+izlenecekse ayrı satır açılır (ör. `migros__pinar_sut_1_l_ankara`). İl payları
+`ayarlar.yaml → iller` altında.
 
-**Yönetici · Sonuçlar**
+Ürünler silinmez, pasif yapılır. Şube ya da marka değişirse eski satır pasif, yeni ürün
+yeni kimlikle eklenir (YONTEM.md bölüm 4).
 
-| Sayfa | İçerik |
-|---|---|
-| 🧮 Canlı endeks | Kaydedilmemiş fiyatlarla anlık hesap; yayımlananla karşılaştırma. |
-| 🏷️ Gruplar ve ürün fiyatları | Seçilen grubun endeksi, mağaza ağırlıklı ortalama birim fiyatı (TL/kg …) ve ürün tablosu. |
-| 🔥 En çok artanlar | Son hafta / son 4 hafta / bazdan beri en çok artan ve düşen ürünler. |
-| 🧩 Eksik veri | Haftanın eksik fiyatları ve nedenleri; "yalnız manuel girilecekler" listesi; son çekimler. |
-| 📤 Hesapla ve yayımla | Endeksi hesaplayıp kaydetme (= **yayımlama**: Sonuçlar bölümü bunu gösterir), Excel, önceki hesaplamalar. |
+CSV'leri Google Sheets ya da LibreOffice ile düzenleyin; Türkçe Excel ayırıcıyı `;`
+yapıp ondalıkları bozabiliyor.
 
-**Yönetici · Veri**
+## Komutlar
 
-| Sayfa | İçerik |
-|---|---|
-| ✍️ Manuel fiyat girişi | Tek tek ya da CSV ile fiyat girişi. **Giren kişi ve kanıt (fotoğraf/PDF/bağlantı) zorunlu.** |
-| 🔍 Onay bekleyenler | Menüde adı değişen ya da belirsiz eşleşmeler; tek tıkla onay. |
-| 🏪 Mağaza ağırlıkları | Market payları tablosu (%) ve kapsama; market dışı gruplarda ürün ağırlıkları. |
-| ⚖️ Kategori ağırlıkları | Anket kategorileri ve alt kategoriler. |
-| 📦 Ürünler | Katalogda arama, yeni ürün ekleme, aktif/pasif yapma. |
-
-Ekrandan yapılan her değişiklik kaydedilmeden önce kontrol edilir; katalog
-kontrolü hata verirse değişiklik geri alınır.
-
----
-
-## 6. Ekibin yaptığı işler
-
-**Her hafta (gönüllüler):**
-1. Ekranda **🧩 Eksik veri → "Yalnız manuel girilecekler"** listesine bakın.
-2. BİM, A101, CarrefourSA ve diğer manuel ürünlerin fiyatını rafta ya da
-   sitesinde görün; **✍️ Manuel fiyat girişi** sayfasından girin. Kanıt olarak
-   fotoğraf ya da sayfa bağlantısı ekleyin.
-3. Raf etiketinde üstü çizili fiyat varsa ikisini de girin (indirimli fiyat
-   "ödenen", üstü çizili "liste" fiyatı).
-4. **Ürün katalogdakinden farklıysa (marka, gramaj) fiyatı girmeyin**; ürünü
-   tanımlayan kişiye bildirin. Yapay zekâ ya da başka bir araçla toplanan
-   fiyatlar manuel giriş olarak kullanılmaz.
-
-**Her hafta (sorumlu):**
-1. **🔍 Onay bekleyenler** sayfasındaki eşleşmeleri kontrol edip onaylayın.
-2. Gerekirse **📤 Hesapla ve dışa aktar → Endeksi hesapla ve kaydet**.
-
-**İller:** Katalogdaki her ürünün `il` sütunu doldurulmalıdır: `istanbul`, `ankara`,
-`izmir` ya da her ilde aynı fiyatla satılan ürünler (Spotify, Netflix …) için `tum`.
-Boş bırakılırsa `kontrol` hata verir. Aynı zincirin aynı ürünü başka ilde de izlenecekse
-ayrı satır (ayrı `urun_id`, ör. `migros__pinar_sut_1_l_ankara`) açılır; ekrandan eklenen
-ürünlerde kimliğin sonuna il kendiliğinden eklenir. "Tüm iller" serisindeki il payları
-`ayarlar.yaml → iller` altındadır (şimdilik eşit, yer tutucu).
-
-**Ürün listesi değişince:** Ürünler **silinmez, pasif yapılır** (geçmişi korunur).
-Şube ya da marka değiştiyse eski satır pasif yapılır, yeni ürün yeni bir kimlikle
-eklenir (bkz. YONTEM.md bölüm 4).
-
-**CSV'leri elle düzenlerken:** Google Sheets ya da LibreOffice kullanın (Türkçe
-Excel ayırıcıyı `;` yapıp ondalıkları bozabilir). Düzenledikten sonra
-`.venv/bin/python -m enflasyon kontrol` çalıştırın.
-
----
-
-## 7. Komutlar
-
-Hepsi proje klasöründe `.venv/bin/python -m enflasyon <komut>` biçimindedir.
+`.venv/bin/python -m enflasyon <komut>`
 
 | Komut | Ne yapar |
 |---|---|
-| `kontrol` | Katalog ve ayarları kontrol eder (ağırlık toplamları, eksik alanlar…). |
-| `haftalik [--test]` | Haftalık işin tamamı (bkz. bölüm 3). |
-| `cek --platform yemeksepeti [--sadece mdh3 aqfc] [--tur test]` | Yalnız belirli kaynakları çeker. |
-| `endeks [--liste-fiyati] [--test-dahil] [--kaydetme]` | Endeksi hesaplar (ve kaydeder). |
-| `eksik-veri [--hafta 2026-W49]` | Eksik veri raporunu yazar. |
-| `disa-aktar` | Excel dosyası oluşturur. |
-| `yeniden-isle veri/ham/<tarih>/*.json` | Kaydedilmiş ham sayfaları siteye gitmeden yeniden eşleştirir. |
-| `onay-listesi` / `onayla <dosya>` | Onay listesini CSV olarak üretir / işler (ekrandaki sayfanın komut hali). |
-| `veritabani-durum` | Bağlı veritabanını (şifresi gizli) ve tablo satır sayılarını gösterir. |
+| `kontrol` | Katalog ve ayarları kontrol eder (ağırlık toplamları, eksik alanlar). |
+| `haftalik [--test]` | Haftalık işin tamamı. |
+| `cek --platform yemeksepeti [--sadece mdh3 aqfc] [--tur test]` | Sadece belirli kaynakları çeker. |
+| `endeks [--liste-fiyati] [--test-dahil] [--kaydetme]` | Endeksi hesaplar ve kaydeder. |
+| `eksik-veri [--hafta 2026-W49]` | Eksik veri raporu. |
+| `disa-aktar` | Excel çıktısı. |
+| `yeniden-isle veri/ham/<tarih>/*.json` | Kayıtlı ham sayfaları siteye gitmeden yeniden eşleştirir. |
+| `onay-listesi` / `onayla <dosya>` | Belirsiz eşleşmeler için onay CSV'si üretir / işler. |
+| `urunleri-dosyaya-tasi` | Sitede eklenen ürünleri katalog CSV'lerine yazar. |
+| `veritabani-durum` | Bağlı veritabanı ve tablo satır sayıları. |
 | `veritabani-tasi [--uzerine]` | Yerel SQLite verisini Supabase'e kopyalar. |
+| `yonetici-sifresi` | Panel şifresini belirler. |
 
----
+## Yeni kaynak eklemek
 
-## 8. Yeni bir veri kaynağı eklemek
+1. `enflasyon/kaynaklar/` altına bir dosya açın (`trendyol_go.py` ya da `sok.py` iyi örnek).
+2. `KaynakAdapter`'dan türeyen, `platform = "yeni_kaynak"` olan bir sınıf yazın;
+   `sayfa_cek` sayfadaki bütün ürünleri (`MenuOgesi`) döndürsün. Hangisinin katalogdaki
+   hangi ürün olduğuna ortak eşleştirme karar veriyor.
+3. Katalogda ilgili ürünlerin `platform` sütununa aynı adı yazın.
+4. Bir sayfayı kaydedip `testler/` altına çevrimdışı test ekleyin.
 
-1. `enflasyon/kaynaklar/` altına yeni bir dosya açın (örnek olarak
-   `trendyol_go.py` ya da `sok.py` dosyasına bakın).
-2. `KaynakAdapter` sınıfından türeyen bir sınıf yazın; `platform = "yeni_kaynak"`
-   adını verin ve `sayfa_cek` metodunda sayfadaki **bütün ürünleri**
-   (`MenuOgesi`) döndürün. Hangi ürünün katalogdaki hangi ürün olduğuna
-   adaptör değil ortak eşleştirme modülü karar verir.
-3. Katalogda o ürünlerin `platform` sütununa aynı adı yazın.
-4. Bir sayfayı kaydedip `testler/` altına çevrimdışı bir test ekleyin.
+Adaptörler otomatik bulunur. Bir işletmenin kendi sitesi için `resmi_site.py`'ye küçük
+bir okuyucu eklemek yeterli.
 
-Başka hiçbir dosyaya dokunmanız gerekmez; adaptörler otomatik bulunur.
-Bir işletmenin kendi sitesi için `resmi_site.py` dosyasına küçük bir okuyucu
-fonksiyon eklemek yeterlidir.
+Her yeni kaynakta robots.txt ve kullanım koşullarına bakın, varsa sitenin kendi veri
+adresini kullanın, arama yerine doğrudan ürün sayfalarına gidin. Bot korumasını aşmaya
+çalışmayın; engellenirse `ENGELLENDI` döndürün.
 
-**Kibar çekim kuralları (her yeni kaynakta):** robots.txt'e ve kullanım
-koşullarına bakın; sitenin kendi veri adresini (API) tercih edin; arama
-sayfalarını değil doğrudan ürün sayfalarını kullanın; bot korumasını aşmaya
-çalışmayın, engellenirse `ENGELLENDI` döndürün.
+## Endeks (özet)
 
----
-
-## 9. Endeksi nasıl hesaplıyoruz? (özet)
-
-Ayrıntı ve gerekçeler: **[docs/YONTEM.md](docs/YONTEM.md)**. Kod: `enflasyon/endeks.py`.
-
-**Basamaklar (alttan üste):**
+Ayrıntı: [docs/YONTEM.md](docs/YONTEM.md), kod: `enflasyon/endeks.py`.
 
 ```
-ürün fiyatları ─► grup (ör. Süt) ─► alt kategori (ör. market gıda) ─► anket kategorisi (ör. yemek) ─► GENEL
-                 Jevons            Laspeyres                       Laspeyres                       Laspeyres
+ürün fiyatları → grup (Süt) → alt kategori (market gıda) → kategori (yemek) → GENEL
+                Jevons       Laspeyres                    Laspeyres          Laspeyres
 ```
 
-1. **Hangi fiyat?** Öğrencinin **ödediği** fiyat (herkese açık indirimler dahil;
-   kupon, üyelik kartı, "sepette X TL indirim" gibi koşullu indirimler hariç).
-   Fiyat birim fiyata çevrilir: TL/kg, TL/L, TL/adet, TL/porsiyon, kira için TL/m².
-   Haftada birden çok gözlem varsa en sonuncusu kullanılır.
-2. **Dönem:** ISO hafta. **Baz: 2026-W48 = 100.** Aylık izlenen ürünlerin (kira,
-   abonelik …) fiyatı o ayın bütün haftalarına yazılır.
-3. **Grup endeksi — zincirleme, ağırlıklı Jevons (geometrik ortalama):**
-   her hafta, hem bu hafta hem geçen hafta fiyatı olan ürünlerin fiyat oranları
-   alınır, ağırlıklı geometrik ortalamaları "haftalık bağ" olur; endeks geçen
-   haftanın değeri × bağ'dır.
-   *Örnek:* iki ürün, eşit ağırlık; biri %10 artmış, biri sabit →
-   bağ = √(1,10 × 1,00) = 1,0488 → endeks 100 → 104,88.
-4. **Grup içi ağırlıklar:** restoran/kafe ürünlerinde katalogdaki `agirlik`;
-   market gruplarında *mağaza payı ÷ o mağazadaki ürün sayısı*
-   (`config/magaza_agirliklari.csv`). Her mağaza kendi ürününü izler; BİM'in
-   kendi markası ile A101'deki Pınar birbiriyle değil, kendi geçmişiyle karşılaştırılır.
-5. **Üst düzeyler — sabit ağırlıklı Laspeyres:** grup endekslerinin ağırlıklı
-   aritmetik ortalaması (grup ağırlıkları `config/gruplar.csv`, kategori
-   ağırlıkları `config/ayarlar.yaml`).
-6. **Eksik fiyat:** o hafta fiyatı gelmeyen ürünün fiyatı, grubunun o haftaki
-   değişimiyle **en fazla 3 hafta tahmin edilir**; ürün dönünce gerçek fiyatı
-   tahminle karşılaştırılır (aradaki değişim kaybolmaz). **0 TL ya da hatalı fiyat da
-   eksik sayılır** ve aynı yolla tahmin edilir; başka mağazanın fiyatı kopyalanmaz,
-   çünkü mağazalar arası fiyat farkı sahte artış/düşüş gibi görünür. Bütün grup eksikse grup,
-   kardeş gruplarının ortalama değişimiyle yürütülür (`yerine_konan`). Sonradan
-   katılan grup, katıldığı hafta üst düğümün değeriyle başlar (`yeni`), yani
-   endekste yapay sıçrama olmaz.
-7. **Ürün değişikliği:** gramaj/boy değişirse fiyat değişimi sayılmaz;
-   ürün yeni kimlikle izlenir (küçülen paket = birim fiyat artışı olarak yakalanır).
-8. **İller:** Yukarıdaki hesap her il için ayrı yapılır; "tüm iller" serisi illerin
-   endekslerinin il ağırlıklarıyla zincirleme ortalamasıdır (sonradan katılan il sıçrama
-   yaratmaz). Ayrıntı: YONTEM.md bölüm 6.7.
-9. **Çıktılar:** haftalık endeks ve değişim; aylık ortalama endeks ile aylık ve
-   yıllık değişim; grup ortalama birim fiyatları. **Yan seri:** liste
-   (indirimsiz) fiyatlarla aynı endeks.
-10. **Kayıt:** her hesaplama (her il ayrı satır, `il` sütunu) numaralanarak saklanır (`endeks_degerleri`);
-   yayımlanan rakam sonradan geri bulunabilir. Geç gelen veriyle (ör. kira)
-   sonraki hesaplamada önceki haftalar düzeltilebilir; yayımlanan rakam için
-   hesaplama numarası belirtilmelidir.
+- Öğrencinin ödediği fiyat kullanılır (herkese açık indirimler dahil; kupon, üyelik,
+  "sepette indirim" hariç), birim fiyata çevrilir (TL/kg, TL/L, TL/adet, kira için TL/m²).
+  Haftada birden çok gözlem varsa sonuncusu alınır.
+- Dönem ISO hafta, baz 2026-W48 = 100. Aylık izlenen ürünlerin fiyatı ayın bütün haftalarına yazılır.
+- Grup endeksi zincirleme, ağırlıklı Jevons: iki haftada da fiyatı olan ürünlerin fiyat
+  oranlarının ağırlıklı geometrik ortalaması. Örnek: biri %10 artmış, biri sabit iki ürün
+  → √(1,10 × 1,00) = 1,0488.
+- Grup içi ağırlık: restoranlarda katalogdaki `agirlik`; marketlerde mağaza payı ÷ o
+  mağazadaki ürün sayısı. Her mağaza kendi ürününü kendi geçmişiyle karşılaştırır.
+- Üst düzeyler sabit ağırlıklı Laspeyres (`gruplar.csv`, `ayarlar.yaml`).
+- Fiyatı gelmeyen (ya da 0 TL / hatalı) ürün, grubunun değişimiyle en fazla 3 hafta
+  yürütülür; ürün dönünce aradaki değişim kaybolmaz. Başka mağazanın fiyatı kopyalanmaz.
+  Bütün grup eksikse kardeş grupların ortalamasıyla yürütülür (`yerine_konan`); sonradan
+  katılan grup üst düğümün değeriyle başlar (`yeni`).
+- Gramaj/boy değişirse fiyat değişimi sayılmaz, ürün yeni kimlikle izlenir.
+- Hesap her il için ayrı yapılır; "tüm iller" serisi il ağırlıklarıyla zincirleme ortalama.
+- Çıktılar: haftalık endeks, aylık ortalama ve aylık/yıllık değişim, grup ortalama birim
+  fiyatları; yan seri olarak liste (indirimsiz) fiyatlarla endeks.
+- Her hesaplama numaralı saklanır (`endeks_degerleri`); yayımlanan rakamı verirken
+  hesaplama numarasını belirtin.
 
----
-
-## 10. Veri kaynakları ve hukuki notlar
+## Kaynaklar
 
 | Kaynak | Durum |
 |---|---|
-| Yemeksepeti | Otomatik. Restoran sayfaları robots.txt'te serbest. Bot koruması var: 45–90 sn tempo şart. |
-| Trendyol Go | Otomatik. Restoran sayfaları robots.txt'te açıkça izinli. |
-| Köfteci Yusuf (resmi site) | Otomatik (sitenin menü API'si). |
-| Migros, ŞOK | Otomatik (ürün sayfaları serbest; site içi arama kullanılmaz). |
-| A101, CarrefourSA | **Manuel.** Siteler botu engelliyor; engel aşılmaz. Fiyatlar sitelerinde insan gözüyle görülebilir. |
-| BİM | **Manuel** (online satış yok). |
-| marketfiyati.org.tr (TÜBİTAK) | **Kullanılmıyor — yazılı izin bekleniyor.** Kullanım koşulları izinsiz kullanımı yasaklıyor. Taslak: [docs/marketfiyati_izin_talebi.md](docs/marketfiyati_izin_talebi.md). İzin gelince `config/ayarlar.yaml → marketfiyati.yazili_izin: true`. |
-| Kira (İstanbul, mahalle bazında) | **Manuel, aylık.** 6 kampüs çevresi (Marmara Göztepe, YTÜ Davutpaşa, YTÜ Yıldız, Boğaziçi, İTÜ Ayazağa, İstanbul Ü. Beyazıt) için seçilmiş mahallelerin kiralık ilan m² fiyatı (TL/m²). İlan sitelerinden otomatik çekim yapılmaz; değeri bir kişi girer, kanıt ekler. Gözlem tarihi = verinin ait olduğu ay. Ölçü *istenen ilan fiyatıdır*, gerçekleşen kira değildir. Ankara/İzmir için mahalle seçimi bekleniyor. |
+| Yemeksepeti | Otomatik. Restoran sayfaları robots.txt'te serbest; bot koruması yüzünden 45–90 sn tempo. |
+| Trendyol Go | Otomatik. Restoran sayfaları robots.txt'te izinli. |
+| Köfteci Yusuf | Otomatik (sitenin menü API'si). |
+| Migros, ŞOK | Otomatik (ürün sayfaları; site içi arama kullanılmıyor). |
+| A101, CarrefourSA | Manuel. Siteler botu engelliyor, engeli aşmıyoruz. |
+| BİM | Manuel (online satış yok). |
+| marketfiyati.org.tr | Kullanılmıyor, TÜBİTAK'ın yazılı izni bekleniyor ([taslak](docs/marketfiyati_izin_talebi.md)). İzin gelince `ayarlar.yaml → marketfiyati.yazili_izin: true`. |
+| Kira | Manuel, aylık. İstanbul'da 6 kampüs çevresindeki mahallelerin ilan m² fiyatı. Ölçülen, istenen ilan fiyatı; gerçekleşen kira değil. |
 
-Program kendini tanıtan bir kullanıcı adıyla (User-Agent) istek atar, siteleri
-yormaz ve kişisel veri toplamaz.
+Program kendini tanıtan bir User-Agent ile istek atar ve kişisel veri toplamaz.
 
----
+## Sık görülen durumlar
 
-## 11. Sık karşılaşılan durumlar
-
-| Görülen | Anlamı / yapılacak |
+| Durum | Ne yapmalı |
 |---|---|
-| `engellendi` | Site bot korumasıyla durdurdu. Aynı gün tekrar denemeyin; ertesi gün ya da sonraki hafta kendiliğinden çekilir. Sürekli oluyorsa `istekler_arasi_bekleme_sn` değerini artırın. |
-| `kontrol_edilmeli` | Menüdeki ad değişmiş ya da belirsiz. **🔍 Onay bekleyenler** sayfasından onaylayın. |
-| `urun_degisti` | Gramaj/boy değişmiş. Fiyat değişimi sayılmaz. Katalogda ürünü güncelleyin (yeni kimlikle). |
-| `kapali` | Restoran o an sipariş almıyor ve menüyü gizlemiş; çekimi gündüz yapın. |
-| `stokta_yok` | Market o an satmıyor; endekse girmez (fiyatı tahminle yürütülür). |
-| Endeks hep 100 | Yalnız baz haftası verisi var ya da yalnız test çekimleri var. |
+| `engellendi` | Bot korumasına takıldı. Aynı gün tekrar denemeyin. Sürekli oluyorsa `istekler_arasi_bekleme_sn`'yi artırın. |
+| `kontrol_edilmeli` | Menüdeki ad değişmiş ya da belirsiz; `onay-listesi` / `onayla`. |
+| `urun_degisti` | Gramaj/boy değişmiş; ürünü yeni kimlikle ekleyin. |
+| `kapali` | Restoran o an sipariş almıyor; gündüz çekin. |
+| `stokta_yok` | Endekse girmez, fiyat tahminle yürütülür. |
+| Endeks hep 100 | Sadece baz haftası ya da sadece test çekimi var. |
 
----
+## Yapılacaklar
 
-## 12. Açık işler
-
-- [ ] **Ankara ve İzmir** için ürünlerin (restoran şubeleri, market, kampüs çevresi kira mahalleleri,
-  Ankarakart / İzmirim Kart) kataloğa eklenmesi ve il ağırlıklarının belirlenmesi.
-- [ ] Anket sonuçlarıyla **kategori ağırlıkları** ve market payları (şu anki değerler geçici).
-- [ ] TÜBİTAK BİLGEM'e **izin talebi** gönderilmesi.
-- [ ] **Kira**: kampüs/mahalle ağırlıklarının anketten girilmesi (şimdilik eşit), mahalle fiyatlarının okunacağı kaynağın kullanım koşullarının kontrolü ve ilk aylık değerler.
-- [ ] Ulaşım, barınma, dijital abonelik **manuel ürünlerinin** netleştirilip aktif yapılması.
-- [ ] **Kırtasiye** kategorisi için ürünler (2026-12-02: Sağlık kaldırıldı, yerine Kırtasiye geldi; kişisel bakım/temizlik grupları Barınma'ya taşındı).
-- [ ] Yapay zekâ listesindeki ürün önerilerinin botla doğrulanması: Indomie Tavuk 70 g, Elidor 400 ml, Omo Express Fresh 1480 ml.
-- [ ] Little Caesars (h2dd) sayfasının kontrolü.
-- [ ] Haftalık zamanlamanın bir bilgisayara kurulması ve ekranın ekiple paylaşılması.
+- [ ] Ankara ve İzmir ürünlerini tamamlamak, il ağırlıklarını belirlemek.
+- [ ] Anket sonuçlarıyla kategori ağırlıkları ve market payları (şimdikiler geçici).
+- [ ] TÜBİTAK BİLGEM'e izin yazısını göndermek.
+- [ ] Kira: kampüs/mahalle ağırlıkları, kaynağın kullanım koşulları, ilk aylık değerler.
+- [ ] Ulaşım, barınma, dijital abonelik manuel ürünlerini netleştirip aktif yapmak.
+- [ ] Indomie Tavuk 70 g, Elidor 400 ml, Omo Express Fresh 1480 ml ürünlerini doğrulamak.
+- [ ] Little Caesars (h2dd) sayfasına bakmak.
+- [ ] Haftalık zamanlamayı bir bilgisayara kurmak.

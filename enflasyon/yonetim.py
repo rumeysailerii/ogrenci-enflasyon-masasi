@@ -1,7 +1,7 @@
 """
 Yönetim işlemleri: ekibin kod ya da dosya düzenlemeden yaptığı her şey.
 
-Bu modüldeki fonksiyonları hem yönetim ekranı (pano/app.py) hem de testler
+Bu modüldeki fonksiyonları hem sitedeki yönetici paneli (web/uygulama.py) hem de testler
 kullanır. Kural: Her değişiklik kaydedilmeden ÖNCE kontrol edilir; kayıttan
 sonra katalog kontrolü (katalog.kontrol_et) hata verirse değişiklik GERİ ALINIR.
 Yani ekrandan yanlış bir şey girilse bile katalog bozulmaz.
@@ -40,7 +40,7 @@ DB_BELGE_ONEKI = "db:belgeler/"
 
 
 def bulut_modu(proje: Path | None = None) -> bool:
-    """İnternetteki (Streamlit Cloud) kopya mı? Orada disk kalıcı değildir: katalog ve
+    """İnternetteki (Vercel) kopya mı? Orada disk kalıcı değildir: katalog ve
     ağırlık dosyalarına yazılmaz, kanıt dosyaları veritabanına kaydedilir."""
     import os
     deger = os.environ.get(BULUT_DEGISKENI) or (vt.env_dosyasi_oku(proje).get(BULUT_DEGISKENI, "") if proje else "")
@@ -51,7 +51,7 @@ def _dosya_degisikligi_izni(proje: Path) -> None:
     """İnternetteki kopyada katalog/ağırlık DOSYALARINI değiştiren işlemleri durdurur."""
     if bulut_modu(proje):
         raise GirisHatasi("Bu değişiklik internetteki kopyada yapılamaz: katalog ve ağırlık dosyaları "
-                          "orada kalıcı değildir. Bilgisayardaki panodan yapıp GitHub'a gönderin.")
+                          "orada kalıcı değildir. Bilgisayarda yapıp GitHub'a gönderin.")
 
 
 class GirisHatasi(ValueError):
@@ -454,7 +454,7 @@ def magaza_tablosunu_kaydet(proje: Path, satirlar: list[dict]) -> None:
 
 
 def grup_agirliklarini_kaydet(proje: Path, grup: str, agirliklar: dict[str, object]) -> None:
-    """{urun_id: ağırlık} — gruptaki AKTİF ürünlerin toplamı 1 olmalı (ya da hepsi eşit).
+    """{urun_id: ağırlık} — gruptaki aktif ürünlerin toplamı 1 olmalı (ya da hepsi eşit).
     Market gruplarında kullanılmaz: orada ağırlık mağaza tablosundan hesaplanır."""
     _dosya_degisikligi_izni(proje)
     if grup in market_gruplari(proje):
@@ -519,34 +519,6 @@ def kategori_agirliklarini_kaydet(proje: Path, anket: dict, alt: dict) -> None:
 # ---------------------------------------------------------------------------
 # 4) ONAY BEKLEYEN EŞLEŞMELER
 # ---------------------------------------------------------------------------
-def onay_bekleyenler(proje: Path) -> list[dict]:
-    """Her ürünün EN SON otomatik gözlemi 'kontrol_edilmeli' ise listeler."""
-    ayar = ayarlari_oku(proje)
-    g, c, u = vt.fiyat_gozlemleri, vt.sayfa_cekimleri, vt.urunler
-    with _motor(proje, ayar).connect() as bag:
-        son = (select(g.c.urun_id, func.max(g.c.gozlem_id).label("gid"))
-               .where((g.c.veri_kaynagi == "otomatik") & (g.c.gecersiz == 0)).group_by(g.c.urun_id).subquery())
-        satirlar = bag.execute(
-            select(g, c.c.ham_dosya, u.c.menu_adi, u.c.aktif)
-            .join(son, g.c.gozlem_id == son.c.gid).join(c, g.c.cekim_id == c.c.cekim_id, isouter=True)
-            .join(u, g.c.urun_id == u.c.urun_id)
-            .where((g.c.durum == "kontrol_edilmeli") & (u.c.aktif == 1))).mappings().all()
-        sonuc = []
-        for s in satirlar:
-            kod = None
-            if s["ham_dosya"] and s["bulunan_ad"] and (proje / s["ham_dosya"]).exists():
-                ham = json.loads((proje / s["ham_dosya"]).read_text(encoding="utf-8"))
-                kod = next((o["site_urun_kodu"] for o in ham["ogeler"]
-                            if o["ad"] == s["bulunan_ad"] and o.get("bolum") == s["bulunan_bolum"]), None)
-            onceki = vt.son_gecerli_gozlem(bag, s["urun_id"])
-            sonuc.append({"urun_id": s["urun_id"], "aranan": s["menu_adi"], "bulunan_ad": s["bulunan_ad"],
-                          "bolum": s["bulunan_bolum"], "site_urun_kodu": kod, "odenen": s["raf_fiyati"],
-                          "liste": s["normal_fiyat"], "onceki": onceki["raf_fiyati"] if onceki else None,
-                          "skor": s["eslesme_skoru"], "neden": (s["notlar"] or "").strip(),
-                          "ham_dosya": s["ham_dosya"], "tarih": s["gozlem_tarihi"]})
-    return sonuc
-
-
 def eslesmeleri_onayla(proje: Path, secilenler: list[dict]) -> list[str]:
     """Seçilen eşleşmeleri kataloğa işler ve ilgili ham sayfaları yeniden eşleştirir."""
     _dosya_degisikligi_izni(proje)
@@ -696,7 +668,7 @@ def _urun_satiri_hazirla(ayar: dict, satir: dict, gruplar_: dict[str, dict], mar
 
 
 def urunleri_ekle(proje: Path, satirlar: list[dict], ekleyen: str = "") -> list[str]:
-    """Kataloğa bir ya da birçok yeni ürün ekler — HEPSİ ya da HİÇBİRİ.
+    """Kataloğa bir ya da birçok yeni ürün ekler ; ya hepsi eklenir ya hiçbiri.
 
     Bilgisayarda katalog CSV'lerine yazılır. İnternetteki kopyada (ENFLASYON_BULUT=1) disk kalıcı
     olmadığı için veritabanına (katalog_ekleri) yazılır; katalog okunurken CSV'lerle birleşir.
@@ -871,7 +843,7 @@ def aktiflik_degistir(proje: Path, urun_id: str, aktif: bool, neden: str) -> Non
 
 def veritabanindaki_urunleri_dosyalara_tasi(proje: Path) -> list[str]:
     """Sitede eklenip veritabanında duran ürünleri katalog CSV'lerine yazar ve veritabanından siler
-    (bilgisayardaki panodan; sonra değişiklik GitHub'a gönderilir). Döndürür: taşınan kimlikler."""
+    (`python -m enflasyon urunleri-dosyaya-tasi`; sonra değişiklik GitHub'a gönderilir). Döndürür: taşınan kimlikler."""
     from sqlalchemy import delete
 
     from .katalog import _dosyalardaki_urunler, onbellek_temizle, veritabanindaki_urunler

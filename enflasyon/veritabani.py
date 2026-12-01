@@ -173,7 +173,7 @@ endeks_degerleri = Table(
 
 
 # Kanıt dosyaları (fiyat fotoğrafı / PDF) — yalnızca İNTERNETTEKİ yönetici kopyası kullanır.
-# Bilgisayarda kanıtlar veri/belgeler/ klasörüne yazılır; Streamlit Cloud'un diski kalıcı
+# Bilgisayarda kanıtlar veri/belgeler/ klasörüne yazılır; Vercel.in diski kalıcı
 # olmadığı için orada dosyanın kendisi bu tabloya kaydedilir. Gözlemin 'belge' alanına
 # "db:belgeler/<belge_id>" yazılır. Tablo RLS ile kapalıdır; okur kullanıcısı göremez.
 belgeler = Table(
@@ -190,9 +190,9 @@ belgeler = Table(
 ESKI_HESAPLAMA_ILI = "istanbul"
 
 
-# Sitede (Streamlit Cloud) eklenen ürünler. Oradaki disk kalıcı olmadığı için katalog CSV'lerine
+# Sitede (Vercel) eklenen ürünler. Oradaki disk kalıcı olmadığı için katalog CSV'lerine
 # yazılamaz; ürün satırı burada saklanır ve katalog okunurken CSV satırlarına eklenir
-# (enflasyon/katalog.py -> urunleri_oku). Bilgisayardaki panodan "katalog dosyalarına taşı"
+# (enflasyon/katalog.py -> urunleri_oku). `python -m enflasyon urunleri-dosyaya-tasi`
 # ile CSV'lere aktarılıp buradan silinebilir. RLS açık; okur kullanıcısı göremez.
 katalog_ekleri = Table(
     "katalog_ekleri", meta,
@@ -342,9 +342,9 @@ _OKUR_MOTORLARI: dict[str, Engine] = {}
 
 
 def salt_okunur_motor(proje, ayar: dict) -> Engine:
-    """Ekranın Sonuçlar (okur) sayfaları için YALNIZCA OKUYABİLEN bağlantı.
+    """Ekranın Sonuçlar (okur) sayfaları için yalnızca okuyabilen bağlantı.
 
-    * Adres: ENFLASYON_OKUR_DB_ADRES (ortam değişkeni ya da .env) varsa o — panoyu
+    * Adres: ENFLASYON_OKUR_DB_ADRES (ortam değişkeni ya da .env) varsa o; siteyi
       internete açarken buraya yalnızca SELECT yetkisi olan bir veritabanı kullanıcısı
       yazılmalı —, yoksa projenin normal adresi.
     * Her bağlantı salt okunur açılır: PostgreSQL'de oturum "READ ONLY" yapılır,
@@ -479,7 +479,7 @@ def katalogu_esitle(motor: Engine, katalog: list[dict]) -> list[str]:
                         urun_id=s["urun_id"], alan=a, eski_deger=str(eski[a]), yeni_deger=str(yeni[a]), zaman=zaman))
                     if a == "birim_miktar":
                         mesajlar.append(f"{s['urun_id']}: birim_miktar {eski[a]} -> {yeni[a]} değişti. "
-                                        "Bu bir ÜRÜN DEĞİŞİKLİĞİDİR; endeks bu noktada zincirlenmeli (Adım 4).")
+                                        "Bu bir ürün değişikliği; endeks bu noktada zincirlenmeli.")
                 bag.execute(update(urunler).where(urunler.c.urun_id == s["urun_id"])
                             .values(guncellenme_zamani=zaman, **yeni))
             elif any((eski[a] or None) != (yeni[a] or None) for a in ("not_", "katalog_dosyasi")):

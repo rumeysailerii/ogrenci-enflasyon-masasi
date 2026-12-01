@@ -84,7 +84,7 @@ class Eslestirici:
         marka_n = normalize(marka)
         if marka_n:
             s = s.replace(marka_n, " ")
-        # "Frappe/Frappuccino" soğuk içecek olduğunu gösterir ama aynı zamanda ÜRÜN TÜRÜDÜR:
+        # "Frappe/Frappuccino" soğuk içecek olduğunu gösterir ama aynı zamanda ürün türüdür:
         # silinirse "Frappè Latte" ile "Iced Latte" aynı görünür. Bu yüzden yalnızca
         # sıcaklık sıfatları (iced, buzlu, soğuk, cold) silinir.
         silinecek = [k for k in self.soguk_kelimeler if k not in _URUN_TURU_KELIMELERI]

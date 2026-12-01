@@ -1,5 +1,5 @@
 """
-Öğrenci Enflasyon Masası — İNTERNET SİTESİ (Vercel; yerelde de çalışır).
+Öğrenci Enflasyon Masası sitesi (Vercel'de; yerelde de çalışır).
 
     Yerelde:  .venv/bin/uvicorn web.uygulama:app --reload      ->  http://localhost:8000
     Vercel:   api/index.py bu uygulamayı yayımlar (bkz. docs/VERCEL.md)
@@ -390,7 +390,7 @@ def eksik(request: Request, hafta: str = "", il: str = TUM_ILLER, manuel: str = 
     _yonetici(request)
     from datetime import timedelta
 
-    from pano.ortak import ad
+    from web.grafik import ad
     from enflasyon.endeks import hafta_baslangici, hafta_kodu
     from enflasyon.raporlar import eksik_veri_haftalari, ozet
     hafta = (hafta or hafta_kodu(date.today())).strip()

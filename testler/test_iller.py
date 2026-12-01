@@ -282,7 +282,7 @@ def _eski_veritabani(yol: Path) -> str:
 
 def test_eski_okur_veritabani_il_sutunu_olmadan_okunur(tmp_path, monkeypatch):
     """Okur bağlantısı tabloyu değiştiremez; tablo henüz güncellenmediyse değerler İstanbul sayılır."""
-    from pano.ortak import yayimlanan_hesaplama
+    from web.grafik import yayimlanan_hesaplama
     adres = _eski_veritabani(tmp_path / "eski.db")
     monkeypatch.setenv(vt.OKUR_ORTAM_DEGISKENI, adres)
     hid, df = yayimlanan_hesaplama(vt.salt_okunur_motor(tmp_path, {"veritabani": {"adres": "x"}}))

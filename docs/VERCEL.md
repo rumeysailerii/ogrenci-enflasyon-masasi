@@ -27,12 +27,12 @@ Ayarlar `vercel.json` dosyasındadır: bütün adresler `api/index.py`'deki Fast
 | Ad | Değer | Nereden? |
 |---|---|---|
 | `ENFLASYON_BULUT` | `1` | Sabit. Sitenin internette çalıştığını söyler (eklenen ürünler ve kanıt fotoğrafları veritabanına yazılır). |
-| `ENFLASYON_DB_ADRES` | `postgresql://postgres.<proje kodu>:<veritabanı şifresi>@<sunucu>.pooler.supabase.com:5432/postgres` | Bilgisayardaki `.env` dosyası ya da Streamlit → Settings → Secrets. |
-| `ENFLASYON_OKUR_DB_ADRES` | `postgresql://enflasyon_okur.<proje kodu>:<okur şifresi>@<sunucu>.pooler.supabase.com:5432/postgres` | Streamlit Secrets'taki aynı adlı satır (salt okunur kullanıcı; bkz. `db/okur_kullanici.sql`). |
+| `ENFLASYON_DB_ADRES` | `postgresql://postgres.<proje kodu>:<veritabanı şifresi>@<sunucu>.pooler.supabase.com:5432/postgres` | Bilgisayardaki `.env` dosyası. |
+| `ENFLASYON_OKUR_DB_ADRES` | `postgresql://enflasyon_okur.<proje kodu>:<okur şifresi>@<sunucu>.pooler.supabase.com:5432/postgres` | Salt okunur kullanıcı; bkz. `db/okur_kullanici.sql`. |
 | `ENFLASYON_YONETICI_SIFRE_OZETI` | `scrypt$…` | `.env` dosyasındaki aynı adlı satır. Yoksa bilgisayarda `.venv/bin/python -m enflasyon yonetici-sifresi` çalıştırın. |
 
 * Değerleri tırnaksız yapıştırın. Şifreleri sohbete, koda ya da GitHub'a yazmayın.
-* Yönetici girişinin şifresi, özeti alınan şifredir (bilgisayardaki panonunkiyle aynı).
+* Yönetici şifresi, özeti alınan şifredir.
 * Yönetici bölümünü tamamen kapatmak için `ENFLASYON_YONETICI_KAPALI` = `1` ekleyin.
 * Değişkeni değiştirdikten sonra **Deployments → ⋯ → Redeploy**.
 
@@ -55,8 +55,8 @@ Yeni veri için kod göndermeye gerek yoktur: fiyat girip **Hesapla ve yayımla*
 
 İnternette dosyalar kalıcı olmadığı için sitede eklenen ürünler Supabase'deki `katalog_ekleri`
 tablosuna yazılır ve katalog okunurken `config/katalog/*.csv` dosyalarıyla birleşir; bilgisayardaki
-haftalık iş de onları görür. İsterseniz bilgisayardaki panodan bu ürünler katalog dosyalarına
-taşınıp GitHub'a gönderilebilir (`yonetim.veritabanindaki_urunleri_dosyalara_tasi`).
+haftalık iş de onları görür. İsterseniz bilgisayarda `python -m enflasyon urunleri-dosyaya-tasi` ile katalog
+dosyalarına taşıyıp GitHub'a gönderebilirsiniz.
 
 ## Yerelde denemek
 

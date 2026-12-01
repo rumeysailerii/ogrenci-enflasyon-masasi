@@ -1,8 +1,8 @@
 -- =============================================================================
--- İnternetteki okur ekranı için YALNIZCA OKUYABİLEN veritabanı kullanıcısı.
+-- İnternetteki okur ekranı için yalnızca okuyabilen veritabanı kullanıcısı.
 --
 -- Supabase > SQL Editor'e yapıştırıp çalıştırın. Şifreyi BURADA siz yazın;
--- şifreyi kimseyle (Claude dahil) paylaşmayın, depoya da yazmayın.
+-- şifreyi kimseyle paylaşmayın, depoya da yazmayın.
 -- Şifrede yalnızca harf ve rakam kullanın (en az 24 karakter); özel karakterler
 -- bağlantı adresinde sorun çıkarır.
 --

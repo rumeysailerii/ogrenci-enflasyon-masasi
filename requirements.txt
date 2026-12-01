@@ -1,5 +1,5 @@
 # İNTERNET SİTESİ (Vercel) bağımlılıkları. Vercel bu dosyayı kendiliğinden kurar.
-# Bilgisayarda (fiyat çekme, haftalık iş, Streamlit panosu) bütün araçlar için:
+# Bilgisayarda (fiyat çekme, haftalık iş) bütün araçlar için:
 #   uv pip install --python .venv/bin/python -r requirements-yerel.txt
 fastapi==0.165.0
 jinja2==3.1.6

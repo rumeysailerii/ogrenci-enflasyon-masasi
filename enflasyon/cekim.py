@@ -228,7 +228,7 @@ def calistir(proje: Path, platform: str | None = None, sadece: list[str] | None 
                                       "sadece": sadece, "sinir": sinir}, ensure_ascii=False)
         )).inserted_primary_key[0]
 
-    # Kibar çekim: her SİTE için ayrı bekleme. Sayfalar platform kuyruklarına ayrılır;
+    # Kibar çekim: her site için ayrı bekleme. Sayfalar platform kuyruklarına ayrılır;
     # her adımda "bir sonraki isteğe en erken hazır olan" siteden sayfa çekilir. Böylece
     # Yemeksepeti'ne yine 45-90 sn'de bir istek gider ama aradaki sürede Migros/ŞOK çekilir.
     kuyruklar: OrderedDict[str, deque] = OrderedDict()

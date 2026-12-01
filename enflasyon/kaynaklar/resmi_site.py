@@ -5,7 +5,7 @@ Her işletmenin sitesi farklı olduğu için bu dosyada site başına küçük b
 "okuyucu" fonksiyon var. Hangi okuyucunun kullanılacağı URL'deki alan
 adından (ör. kofteciyusuf.com.tr) seçilir.
 
-YENİ BİR RESMİ SİTE EKLEMEK İÇİN:
+Yeni bir resmi site eklemek için:
   1. Aşağıya `def _yeni_site(oturum, sayfa, zaman_asimi) -> SayfaSonucu` yazın.
   2. OKUYUCULAR sözlüğüne  "alanadi.com.tr": _yeni_site  satırını ekleyin.
   3. Katalogda platform = resmi_site, kaynak_url = o sitenin menü adresi.

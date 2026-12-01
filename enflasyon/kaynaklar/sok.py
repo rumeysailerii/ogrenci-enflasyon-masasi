@@ -1,7 +1,7 @@
 """
 ŞOK (Cepte Şok, sokmarket.com.tr) adaptörü (katalogda platform = sok).
 
-NASIL ÇALIŞIYOR? (2026-11-23 itibarıyla incelendi)
+Nasıl çalışıyor? (2026-11-23 itibarıyla incelendi)
 Ürün sayfası (ör. https://www.sokmarket.com.tr/filiz-makarna-spaghetti-500-g-p-4845)
 Next.js ile yapılmış; ürün verisi sayfaya gömülü "RSC" parçalarında:
 

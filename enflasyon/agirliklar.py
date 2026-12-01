@@ -16,7 +16,7 @@
    Gruptaki aktif ürünlerin ağırlıkları hepsi eşitse (ör. hepsi 1) eşit ağırlık.
 
 İLLER
-Ağırlıklar HER İL İÇİN AYRI hesaplanır: bir ilin grubu, o ilin ürünleri ile her
+Ağırlıklar her il için ayrı hesaplanır: bir ilin grubu, o ilin ürünleri ile her
 ilde geçerli ('tum') ürünlerden oluşur. Ör. Ankara'da ŞOK'ta tek süt varsa ŞOK'un
 payının tamamı o ürüne gider; İstanbul'daki ŞOK sütleri sayıya katılmaz.
 
@@ -25,7 +25,7 @@ Bir haftada bir marketin fiyatı yoksa (ör. BİM'in online sitesi yok), o
 marketin payı endeks hesabında gözlenen marketlere ORANSAL dağıtılır; yani
 "gözlenmeyen marketin fiyatı, gözlenenlerle aynı oranda değişti" varsayılır.
 Bu varsayım yöntem notunda açıkça yazılı ve 'kapsama' oranı her dönem
-raporlanır (kapsama_orani fonksiyonu). Hesabın kendisi Adım 4'te (endeks.py).
+raporlanır (kapsama_orani fonksiyonu). Hesabın kendisi endeks.py'de.
 """
 from __future__ import annotations
 

@@ -1,7 +1,7 @@
 """
 Yemeksepeti ayrıştırıcısı ve eşleştirme testleri.
 
-Siteye GİTMEZ: 2026-11-23'te kaydedilmiş 3 sayfayı (testler/veri/*.html.gz)
+Siteye gitmez: 2026-11-23'te kaydedilmiş 3 sayfayı (testler/veri/*.html.gz)
 kullanır. Çalıştırmak için proje klasöründe:  python -m pytest testler -v
 """
 import gzip
@@ -137,7 +137,7 @@ def test_sicak_urun_soguk_secmez(ayar, katalog):
 def test_filtre_kahve_otomatik_kabul_edilmez(ayar, katalog):
     # "Coffee of the Week" menüde "Freshly Brewed Coffee - Coffee of The Week" olarak geçiyor:
     # aday olarak bulunmalı ama otomatik kabul edilmemeli (insan onayı gerekir)
-    # onaydan ÖNCEKİ katalog satırı (onaydan sonra ürün koduyla birebir eşleşir)
+    # onaydan önceki katalog satırı (onaydan sonra ürün koduyla birebir eşleşir)
     urun = dict(katalog["starbucks__filtre_kahve_coffee_of_the_week_sicak"],
                 menu_adi="Filtre Kahve | Coffee of the Week", site_urun_kodu="")
     sonuc = Eslestirici(ayar).eslestir(urun, sayfa("starbucks_aqfc").ogeler)

@@ -20,7 +20,7 @@ from pathlib import Path
 
 import yaml  # pip install pyyaml
 
-# Katalogda olması ZORUNLU sütunlar. Diğerleri (site_urun_kodu, veri_girisi,
+# Katalogda olması zorunlu sütunlar. Diğerleri (site_urun_kodu, veri_girisi,
 # boy ...) isteğe bağlıdır; yoksa boş kabul edilir.
 ZORUNLU_SUTUNLAR = [
     "urun_id", "aktif", "il", "anket_kategorisi", "grup", "marka_isletme", "urun",
@@ -325,7 +325,7 @@ def kontrol_et(proje: Path, sessiz: bool = False, ek_urunler: list[dict] | None 
                                       "aktif ürün yok (manuel giriş ya da 'kapsam dışı'): " + ", ".join(eksik)))
 
     # --- 3b) Grup içi ağırlıklar (market dışı gruplar) -----------------------
-    # Sadece AKTİF ürünler sayılır, HER İL AYRI (bir ilin grubu = o ilin ürünleri +
+    # Sadece aktif ürünler sayılır, her il ayrı (bir ilin grubu = o ilin ürünleri +
     # 'tum' ürünleri). Toplam 1 olmalı; tek istisna: gruptaki tüm ağırlıklar
     # birbirine eşitse (ör. hepsi 1) "eşit ağırlık" kabul edilir.
     grup_agirlik: dict[tuple[str, str], list[float]] = defaultdict(list)

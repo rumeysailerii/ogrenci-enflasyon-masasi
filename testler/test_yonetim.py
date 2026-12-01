@@ -204,7 +204,7 @@ def test_urun_ekle_ve_geri_alma(proje):
 
 
 # ---------------------------------------------------------------------------
-# İnternetteki (Streamlit Cloud) yönetici kopyası: ENFLASYON_BULUT=1
+# İnternetteki (Vercel) yönetici kopyası: ENFLASYON_BULUT=1
 # ---------------------------------------------------------------------------
 def test_bulut_modunda_kanit_veritabanina_kaydedilir(proje, monkeypatch):
     monkeypatch.setenv(y.BULUT_DEGISKENI, "1")

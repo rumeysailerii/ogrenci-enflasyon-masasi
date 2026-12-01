@@ -1,7 +1,7 @@
 """
 Trendyol Go (Uber Eats Trendyol Go, tgoyemek.com) adaptörü.
 
-NASIL ÇALIŞIYOR? (2026-11-23 itibarıyla incelendi)
+Nasıl çalışıyor? (2026-11-23 itibarıyla incelendi)
 Site Next.js ile yapılmış. Restoran sayfası (/restoranlar/<id>) menünün
 tamamını sayfanın içinde, Next.js'in "RSC" veri parçaları olarak gönderiyor:
 

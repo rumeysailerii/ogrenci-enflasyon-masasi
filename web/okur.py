@@ -1,9 +1,5 @@
-"""
-Herkese açık SONUÇ sayfalarının verisi (salt okunur).
-
-Streamlit ekranındaki (pano/okur.py) sayfaların aynısı; grafik, kart ve özet hesapları
-pano/ortak.py'den gelir. Yalnızca YAYIMLANAN son hesaplama, salt okunur bağlantıyla okunur.
-"""
+"""Herkese açık sonuç sayfalarının verisi. Yalnızca yayımlanan son hesaplama, salt okunur
+bağlantıyla okunur; grafik ve kartlar web/grafik.py'de."""
 from __future__ import annotations
 
 import json
@@ -15,7 +11,7 @@ import pandas as pd
 from enflasyon.endeks import hafta_baslangici
 from enflasyon.katalog import TUM_ILLER, ayarlari_oku, il_adi, iller, katalog_oku
 from enflasyon.veritabani import salt_okunur_motor
-from pano.ortak import (ALANLAR, SEVIYE_ADLARI, ad, alan_grafigi, alan_ozeti, aylik_tablo, bulten_cumlesi, cizgi,
+from web.grafik import (ALANLAR, SEVIYE_ADLARI, ad, alan_grafigi, alan_ozeti, aylik_tablo, bulten_cumlesi, cizgi,
                         cizgi_rengi, il_rengi, kart_html, kartlar_html, liste_html, stil, tr_sayi,
                         yayimlanan_hesaplama)
 

@@ -5,7 +5,7 @@
 <h1>📦 Ürünler</h1>
 {{ mesajlar(mesaj, hata) }}
 {% if bulut %}<p class="not">Sitede eklenen ürünler veritabanına kaydedilir (<span class="rozet db">sitede eklendi</span>).
-  Ekipteki bilgisayardaki pano bu ürünleri katalog dosyalarına taşıyabilir.</p>{% endif %}
+  Bilgisayarda <code>python -m enflasyon urunleri-dosyaya-tasi</code> ile katalog dosyalarına taşınabilir.</p>{% endif %}
 
 <div class="kutu">
 <h2 style="margin-top:0">Toplu ekle (Excel)</h2>
@@ -64,6 +64,6 @@
   <div><label for="a_neden">Neden (zorunlu)</label><input id="a_neden" name="neden" required></div>
   <button type="submit">Uygula</button>
 </form>
-{% if bulut %}<p class="not">Sitede yalnız sitede eklenen ürünler aktif/pasif yapılabilir; diğerleri bilgisayardaki panodan.</p>{% endif %}
+{% if bulut %}<p class="not">Sitede yalnız sitede eklenen ürünler aktif/pasif yapılabilir; diğerleri katalog dosyalarından.</p>{% endif %}
 </details>
 {% endblock %}

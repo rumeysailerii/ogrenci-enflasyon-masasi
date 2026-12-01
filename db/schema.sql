@@ -1,5 +1,5 @@
 -- =====================================================================
--- Öğrenci Enflasyon Masası — veritabanı şeması (taslak, Adım 1)
+-- Öğrenci Enflasyon Masası: veritabanı şeması
 -- =====================================================================
 -- SQLite ile çalışır; PostgreSQL'e geçişte değişmeden (ya da çok az
 -- değişiklikle) çalışsın diye yalnızca iki veritabanında da ortak olan
@@ -31,7 +31,7 @@ CREATE TABLE kaynaklar (
 -- ---------------------------------------------------------------------
 -- 2) ÜRÜNLER: Katalogdaki her satır = sabit tanımlı tek bir ürün.
 --    Katalog CSV dosyaları "asıl kaynaktır"; her çalıştırmada bu tabloya
---    eşitlenir. urun_id ASLA değişmez ve ASLA silinmez (pasif yapılır).
+--    eşitlenir. urun_id değişmez ve silinmez (pasif yapılır).
 -- ---------------------------------------------------------------------
 CREATE TABLE urunler (
     urun_id          TEXT PRIMARY KEY,    -- 'marka__urun' (ör. burger_king__benim_ikilim)
@@ -177,7 +177,7 @@ CREATE TABLE uyarilar (
 
 
 -- ---------------------------------------------------------------------
--- 7) ENDEKS DEĞERLERİ: Adım 4'te kesinleşecek. Hesaplanan endeksler
+-- 7) ENDEKS DEĞERLERİ: Hesaplanan endeksler
 --    burada saklanır ki yayımlanan rakam sonradan değişmesin.
 -- ---------------------------------------------------------------------
 CREATE TABLE endeks_degerleri (

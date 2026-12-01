@@ -1,16 +1,11 @@
-"""
-Yönetici panosu (pano/app.py) ile okur panosunun (pano/okur.py) ortak parçaları:
-renkler, adlar, grafik ve yayımlanan hesaplamanın okunması.
-
-Bu dosya veritabanına YAZMAZ; okur panosu yalnızca bunu ve salt okunur bağlantıyı kullanır.
-"""
+"""Sitedeki sonuç sayfalarının renkleri, adları, grafikleri ve yayımlanan hesaplamanın okunması.
+Veritabanına yazmaz."""
 from __future__ import annotations
 
 import altair as alt
 import pandas as pd
 
-# Kategori renkleri SABİT sırada (filtre değişse de bir kategorinin rengi değişmez).
-# Doğrulanmış kategorik palet (renk körlüğüne uygun sıra); 1. renk genel endeks.
+# Kategori renkleri sabit sırada, filtre değişse de bir kategorinin rengi aynı kalır.
 SERI_ADLARI = {"GENEL": "Genel", "yemek": "Yemek", "barinma": "Barınma", "ulasim": "Ulaşım",
                "sosyal_yasam": "Sosyal yaşam", "kirtasiye": "Kırtasiye",
                "saglik": "Sağlık (2026-12-02 öncesi)"}
@@ -67,7 +62,7 @@ def cizgi(df: pd.DataFrame, seri_sutunu: str | None, y_baslik: str, renkler: dic
     nokta = taban.mark_point(filled=True, size=70).encode(tooltip=ipucu)
     dikey = (alt.Chart(df).mark_rule(color="#8a8a85", strokeWidth=1).encode(x=x)
              .transform_filter(yakin).add_params(yakin))
-    return grafik_ayari((cizgi_ + nokta + dikey).properties(height=yukseklik))
+    return (cizgi_ + nokta + dikey).properties(height=yukseklik)
 
 
 def yayimlanan_hesaplama(motor) -> tuple[int | None, pd.DataFrame]:
@@ -110,26 +105,15 @@ def aylik_tablo(df: pd.DataFrame) -> pd.DataFrame:
     return ay.drop(columns="gecen_yil")
 
 
-# =============================================================================
-# Okur ekranı görünümü: renkli alan kartları + bülten düzeni
-# (renkler doğrulandı: kategorik palet, açıkta değer listesiyle birlikte kullanılır)
-# =============================================================================
-TEMA = {
-    "acik": {"kart": "#ffffff", "kenar": "#e8e6e0", "yazi": "#1d1c1a", "yazi2": "#6b6862",
-             "artis": "#b4461c", "azalis": "#2f7d32", "ayrac": "#f1f0ec"},
-    "koyu": {"kart": "#232322", "kenar": "#383835", "yazi": "#f0efec", "yazi2": "#c3c2b7",
-             "artis": "#f0997b", "azalis": "#7cc47f", "ayrac": "#2e2e2c"},
-}
-# Her alanın sabit tonu: kart zemini / etiket / değer ve grafik çizgisi (açık, koyu)
+# Kart ve bülten renkleri
+TEMA = {"kart": "#ffffff", "kenar": "#e8e6e0", "yazi": "#1d1c1a", "yazi2": "#6b6862",
+        "artis": "#b4461c", "azalis": "#2f7d32", "ayrac": "#f1f0ec"}
+# Her alanın tonu: (kart zemini, etiket, değer) ve grafik çizgisi
 TONLAR = {
-    "mavi":    {"acik": ("#e6f1fb", "#185fa5", "#0c447c"), "koyu": ("#0c447c", "#b5d4f4", "#e6f1fb"),
-                "cizgi": ("#2a78d6", "#3987e5")},
-    "turkuaz": {"acik": ("#e1f5ee", "#0f6e56", "#085041"), "koyu": ("#085041", "#9fe1cb", "#e1f5ee"),
-                "cizgi": ("#1baf7a", "#199e70")},
-    "mercan":  {"acik": ("#faece7", "#993c1d", "#712b13"), "koyu": ("#712b13", "#f5c4b3", "#faece7"),
-                "cizgi": ("#eb6834", "#d95926")},
-    "amber":   {"acik": ("#faeeda", "#854f0b", "#633806"), "koyu": ("#633806", "#fac775", "#faeeda"),
-                "cizgi": ("#eda100", "#c98500")},
+    "mavi":    {"kart": ("#e6f1fb", "#185fa5", "#0c447c"), "cizgi": "#2a78d6"},
+    "turkuaz": {"kart": ("#e1f5ee", "#0f6e56", "#085041"), "cizgi": "#1baf7a"},
+    "mercan":  {"kart": ("#faece7", "#993c1d", "#712b13"), "cizgi": "#eb6834"},
+    "amber":   {"kart": ("#faeeda", "#854f0b", "#633806"), "cizgi": "#eda100"},
 }
 # Okur ekranındaki alanlar (sıra = kartların ve grafikteki serilerin sabit sırası)
 ALANLAR = {
@@ -140,102 +124,13 @@ ALANLAR = {
 }
 
 
-# Karanlık modda uyarı kutuları: (tür, zemin, yazı). Yazı/zemin karşıtlığı 7:1'in üstünde.
-KOYU_UYARI = [
-    ("Info", "#1b2a40", "#b5d2f7"),
-    ("Success", "#16302a", "#9fdcc4"),
-    ("Warning", "#352a12", "#f2d58f"),
-    ("Error", "#3a1d1d", "#f5b3ad"),
-]
-
-
-def koyu_mu() -> bool:
-    """Karanlık mod açık mı? Kenar çubuğundaki "Karanlık mod" anahtarı (session_state["koyu"]).
-    Not: st.context.theme tarayıcının/sistemin ayarını bildirir; ona bakılmaz, çünkü uygulamanın
-    zemini o ayarla değil bu anahtarla değişir."""
-    try:
-        import streamlit as st
-        from streamlit import runtime
-        if not runtime.exists():        # Streamlit dışında (ör. internet sitesi): açık tema
-            return False
-        return bool(st.session_state.get("koyu", False))
-    except Exception:
-        return False
-
-
-KOYU = {"zemin": "#1a1a19", "zemin2": "#232322", "kenar_cubugu": "#141413", "kenar": "#383835",
-        "yazi": "#f0efec", "yazi2": "#c3c2b7", "soluk": "#a3a19a", "secili": "#2c2c2a", "izgara": "#2e2e2c"}
-
-
-def koyu_css() -> str:
-    """Karanlık mod: Streamlit'in açık temasını sayfa düzeyinde koyu tonlara çevirir.
-    (Streamlit temayı çalışırken değiştirmeye izin vermediği için CSS ile yapılır.)"""
-    k = KOYU
-    # Bilgi / başarı / uyarı / hata kutuları: açık temanın açık zeminleri koyu sayfada yazıyı
-    # okunmaz yapıyordu; her tür kendi renginin koyu zeminli tonunu alır.
-    uyari_kutulari = "\n".join(
-        f'.stApp .stAlertContainer:has([data-testid="stAlertContent{tur}"]) {{background:{zemin} !important}}\n'
-        f'.stApp .stAlertContainer:has([data-testid="stAlertContent{tur}"]) * {{color:{yazi} !important}}'
-        for tur, zemin, yazi in KOYU_UYARI)
-    return f"""<style>
-.stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"], [data-testid="stHeader"],
-[data-testid="stBottomBlockContainer"] {{background:{k['zemin']} !important; color:{k['yazi']}}}
-[data-testid="stSidebar"], [data-testid="stSidebar"] > div {{background:{k['kenar_cubugu']} !important}}
-[data-testid="stSidebar"] * {{color:{k['yazi2']}}}
-[data-testid="stSidebarNavLink"][aria-current="page"], [data-testid="stSidebarNavLink"]:hover {{background:{k['secili']} !important}}
-[data-testid="stSidebarNavLink"][aria-current="page"] span {{color:{k['yazi']} !important}}
-.stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp li, .stApp label,
-.stApp [data-testid="stMarkdownContainer"] {{color:{k['yazi']}}}
-.stApp [data-testid="stMarkdownContainer"] > p, .stApp [data-testid="stWidgetLabel"] p {{color:{k['yazi']}}}
-.stApp .em-artis {{color:{TEMA['koyu']['artis']} !important}}
-.stApp .em-azalis {{color:{TEMA['koyu']['azalis']} !important}}
-.stApp .em-sabit {{color:{TEMA['koyu']['yazi2']} !important}}
-.stApp [data-testid="stCaptionContainer"], .stApp [data-testid="stCaptionContainer"] * {{color:{k['soluk']} !important}}
-.stApp [data-testid="stVerticalBlock"][data-test-border="true"], .stApp div[class*="BorderWrapper"],
-.stApp [data-testid="stVerticalBlockBorderWrapper"] {{border-color:{k['kenar']} !important}}
-.stApp [data-baseweb="select"] > div, .stApp [data-baseweb="input"], .stApp input, .stApp textarea,
-.stApp [data-baseweb="base-input"] {{background:{k['zemin2']} !important; color:{k['yazi']} !important;
-  border-color:{k['kenar']} !important}}
-[data-baseweb="popover"] ul, [data-baseweb="popover"] li, [data-baseweb="menu"] {{background:{k['zemin2']} !important;
-  color:{k['yazi']} !important}}
-[data-baseweb="popover"] li:hover, [data-baseweb="popover"] li[aria-selected="true"] {{background:{k['secili']} !important}}
-.stApp [data-baseweb="tag"] {{background:{k['secili']} !important}}
-.stApp button[kind], .stApp [data-testid="stBaseButton-secondary"], .stApp [data-testid="stDownloadButton"] button
-  {{background:{k['zemin2']} !important; color:{k['yazi']} !important; border-color:{k['kenar']} !important}}
-.stApp [data-testid="stBaseButton-primary"] {{color:#fff !important}}
-.stApp [data-testid="stTable"] table, .stApp [data-testid="stTable"] th, .stApp [data-testid="stTable"] td
-  {{background:{k['zemin']} !important; color:{k['yazi']} !important; border-color:{k['kenar']} !important}}
-.stApp [data-testid="stTable"] th {{background:{k['zemin2']} !important; color:{k['yazi2']} !important}}
-.stApp code, .stApp pre {{background:{k['zemin2']} !important; color:{k['yazi']} !important}}
-.stApp [data-testid="stExpander"] details {{border-color:{k['kenar']} !important}}
-.stApp [data-testid="stSegmentedControl"] button {{background:{k['zemin2']} !important; color:{k['yazi2']} !important}}
-{uyari_kutulari}
-</style>"""
-
-
-def grafik_ayari(grafik):
-    """Karanlık modda grafiğin eksen, yazı ve ızgara renkleri (açık modda Streamlit teması kullanılır)."""
-    if not koyu_mu():
-        return grafik
-    k = KOYU
-    return (grafik.configure(background="transparent")
-            .configure_axis(labelColor=k["yazi2"], titleColor=k["yazi2"], gridColor=k["izgara"],
-                            domainColor=k["kenar"], tickColor=k["kenar"])
-            .configure_legend(labelColor=k["yazi"], titleColor=k["yazi2"])
-            .configure_view(stroke=None))
-
-
-def _mod() -> str:
-    return "koyu" if koyu_mu() else "acik"
-
-
 def cizgi_rengi(ton: str) -> str:
-    return TONLAR[ton]["cizgi"][1 if koyu_mu() else 0]
+    return TONLAR[ton]["cizgi"]
 
 
 def stil() -> str:
-    """Okur sayfalarının kart / bülten / liste biçimleri (sayfanın başında bir kez basılır)."""
-    t = TEMA[_mod()]
+    """Kart, bülten ve liste biçimleri (sayfanın başında bir kez basılır)."""
+    t = TEMA
     return f"""<style>
 .em-izgara{{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:.25rem 0 1rem}}
 .em-kart{{border-radius:14px;padding:14px 16px}}
@@ -271,7 +166,7 @@ def degisim_html(x: float | None, donem: str = "", ton: str | None = None) -> st
 def kart_html(etiket: str, deger: str, degisim: float | None, donem: str, ton: str,
               alt_metin: str | None = None) -> str:
     """Alanın tonunda kart. alt_metin verilirse değişim yerine o yazılır."""
-    zemin, etiket_r, deger_r = TONLAR[ton][_mod()]
+    zemin, etiket_r, deger_r = TONLAR[ton]["kart"]
     alt_satir = alt_metin if alt_metin is not None else degisim_html(degisim, donem, ton)
     return (f"<div class='em-kart' style='background:{zemin}'>"
             f"<p class='e' style='color:{etiket_r}'>{etiket}</p>"
@@ -323,11 +218,10 @@ def alan_grafigi(df: pd.DataFrame, renk: str, y_baslik: str | None = "Endeks (ba
         align="right", dx=-8, dy=-12, fontSize=13, fontWeight=600, color=renk).encode(x=x, y=y, text="etiket:N")
     katman = [dolgu, cizgi_, nokta, son_nokta, son_yazi]
     if karsilastirma is not None and not karsilastirma.empty:
-        gri = "#8a8984" if koyu_mu() else "#a3a19a"
-        katman.insert(0, alt.Chart(karsilastirma).mark_line(color=gri, strokeWidth=1.5, strokeDash=[4, 3])
+        katman.insert(0, alt.Chart(karsilastirma).mark_line(color="#a3a19a", strokeWidth=1.5, strokeDash=[4, 3])
                       .encode(x=x, y=y, tooltip=[alt.Tooltip("donem:O", title=x_baslik),
                                                  alt.Tooltip("deger:Q", title=karsilastirma_adi, format=",.2f")]))
-    return grafik_ayari(alt.layer(*katman).properties(height=yukseklik))
+    return alt.layer(*katman).properties(height=yukseklik)
 
 
 def alan_ozeti(df: pd.DataFrame, ay: pd.DataFrame, seviye: str, kod: str, aylik: bool) -> dict | None:

@@ -36,7 +36,7 @@ magaza_agirliklari_dosyasi: config/magaza_agirliklari.csv
 # ---------------------------------------------------------------------
 # İLLER
 # ---------------------------------------------------------------------
-# Endeks her il için AYRI hesaplanır (kendi ürünleri, kendi mağazaları, kendi
+# Endeks her il için ayrı hesaplanır (kendi ürünleri, kendi mağazaları, kendi
 # kiraları). Katalogdaki 'il' sütununa buradaki kodlardan biri yazılır; her ilde
 # aynı fiyatla satılan ürünler (Spotify, Netflix …) için 'tum' yazılır, bu
 # ürünler her ilin endeksine girer.
@@ -87,7 +87,7 @@ alt_kategori_agirliklari:
 #  sütunundadır.)
 
 # ---------------------------------------------------------------------
-# ENDEKS YÖNTEMİ (ayrıntılar Adım 4'te ve README'de)
+# ENDEKS YÖNTEMİ (ayrıntılar docs/YONTEM.md'de)
 # ---------------------------------------------------------------------
 endeks:
   baz_donem: 2026-W48              # baz = 100 kabul edilen hafta
@@ -162,7 +162,7 @@ cekim:
 # ---------------------------------------------------------------------
 # MARKET FİYATI (marketfiyati.org.tr — TÜBİTAK BİLGEM)
 # ---------------------------------------------------------------------
-# Kullanım koşulları gereği YAZILI İZİN olmadan bu kaynaktan veri çekilmez.
+# Kullanım koşulları gereği yazılı izin olmadan bu kaynaktan veri çekilmez.
 # İzin yazısı gelince: yazili_izin: true yapın ve belgenin yerini yazın.
 marketfiyati:
   yazili_izin: false

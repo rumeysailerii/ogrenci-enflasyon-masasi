@@ -24,7 +24,7 @@ from sqlalchemy import func, select
 from . import veritabani as vt
 from .katalog import ayarlari_oku
 
-ONAY_SUTUNLARI = ["urun_id", "onay", "claude_onerisi", "mevcut_menu_adi", "onerilen_menu_adi", "site_urun_kodu",
+ONAY_SUTUNLARI = ["urun_id", "onay", "oneri", "mevcut_menu_adi", "onerilen_menu_adi", "site_urun_kodu",
                   "bulunan_bolum", "odenen_fiyat", "liste_fiyati", "onceki_fiyat", "skor", "neden", "ham_dosya"]
 
 
@@ -49,7 +49,7 @@ def onay_listesi(proje: Path, calisma_id: int | None = None) -> Path | None:
                             if o["ad"] == s["bulunan_ad"] and o.get("bolum") == s["bulunan_bolum"]), None)
             onceki = vt.son_gecerli_gozlem(bag, s["urun_id"])
             cikti.append({
-                "urun_id": s["urun_id"], "onay": "", "claude_onerisi": "",
+                "urun_id": s["urun_id"], "onay": "", "oneri": "",
                 "mevcut_menu_adi": s["menu_adi"], "onerilen_menu_adi": s["bulunan_ad"], "site_urun_kodu": kod,
                 "bulunan_bolum": s["bulunan_bolum"], "odenen_fiyat": s["raf_fiyati"],
                 "liste_fiyati": s["normal_fiyat"], "onceki_fiyat": onceki["raf_fiyati"] if onceki else None,

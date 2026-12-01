@@ -1,5 +1,5 @@
 """
-Migros ve ŞOK adaptör testleri — siteye GİTMEZ, 2026-11-23'te kaydedilmiş
+Migros ve ŞOK adaptör testleri. Siteye gitmez, 2026-11-23'te kaydedilmiş
 yanıtları kullanır.
 """
 import gzip

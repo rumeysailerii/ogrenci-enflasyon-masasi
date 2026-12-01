@@ -7,7 +7,7 @@
   "functions": {
     "api/index.py": {
       "maxDuration": 60,
-      "includeFiles": "{config/**,enflasyon/**,web/**,manuel_giris/**,pano/ortak.py}"
+      "includeFiles": "{config/**,enflasyon/**,web/**,manuel_giris/**}"
     }
   },
   "rewrites": [
