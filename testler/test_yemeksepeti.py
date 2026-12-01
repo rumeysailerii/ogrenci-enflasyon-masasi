@@ -167,3 +167,43 @@ def test_frappe_iced_ile_karismaz(ayar, katalog):
     urun = dict(katalog["caffe_nero__iced_latte_soguk"], site_urun_kodu="")
     r = Eslestirici(ayar).eslestir(urun, ogeler)
     assert r.durum == "gecerli" and r.oge.ad == "Iced Latte"
+
+
+def test_sube_bossa_yedek_subeden_ceker(monkeypatch):
+    """Asıl şube sayfası boş (kapanmış) gelirse ayarlardaki yedek şube denenir."""
+    import requests
+    from enflasyon.kaynaklar.temel import Sayfa
+    from enflasyon.kaynaklar.yemeksepeti import YemeksepetiAdapter
+
+    dolu = gzip.decompress((VERI / "yemeksepeti_starbucks_aqfc.html.gz").read_bytes())
+    istenen = []
+
+    def sahte_get(self, url, timeout=None):
+        istenen.append(url)
+        y = requests.Response()
+        y.status_code = 200
+        y._content = dolu if "yedek2" in url else b"<html><body>bos</body></html>"
+        if "yedek" not in url:  # asıl şube: gömülü veri var ama boş (restoran bilgisi ve menü yok)
+            y._content = b'<html><script>apollo:{"initialState":{}}</script></html>'
+        y.encoding = "utf-8"
+        return y
+    monkeypatch.setattr(requests.Session, "get", sahte_get)
+    ayar = {"cekim": {"playwright_yedek": False, "yemeksepeti_yedek_bekleme_sn": 0,
+                      "yemeksepeti_yedek_subeler": {"aqfc": ["https://ys/yedek1", "https://ys/yedek2"]}}}
+    a = YemeksepetiAdapter(ayar)
+    asil = a._sayfa_cek(Sayfa("yemeksepeti__aqfc", "yemeksepeti", "https://ys/restaurant/aqfc/x", "aqfc"))
+    assert asil.durum == SayfaDurumu.SAYFA_YOK
+    istenen.clear()
+    s = a.sayfa_cek(Sayfa("yemeksepeti__aqfc", "yemeksepeti", "https://ys/restaurant/aqfc/x", "aqfc"))
+    assert s.durum == SayfaDurumu.BASARILI and any(o.ad == "Americano" for o in s.ogeler)
+    assert istenen == ["https://ys/restaurant/aqfc/x", "https://ys/yedek1", "https://ys/yedek2"]
+    assert s.sayfa_bilgisi["yedek_sube_url"] == "https://ys/yedek2" and "yedek şube" in s.notlar
+
+
+def test_yedek_subesi_olmayan_sayfa_degismez(monkeypatch):
+    from enflasyon.kaynaklar.temel import Sayfa
+    from enflasyon.kaynaklar.yemeksepeti import YemeksepetiAdapter
+    a = YemeksepetiAdapter({"cekim": {"yemeksepeti_yedek_subeler": {"aqfc": ["https://ys/yedek1"]}}})
+    assert a.yedek_subeler(Sayfa("yemeksepeti__mdh3", "yemeksepeti", "https://ys/restaurant/mdh3/x", "mdh3")) == []
+    assert a.yedek_subeler(Sayfa("yemeksepeti__aqfc", "yemeksepeti",
+                                 "https://www.yemeksepeti.com/restaurant/aqfc/starbucks-coffee-aqfc", None)) == ["https://ys/yedek1"]

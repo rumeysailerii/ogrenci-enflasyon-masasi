@@ -144,6 +144,13 @@ cekim:
     4214: [89, 5119]          # Kızılay -> Ankara Kolej M, MJet Saraçoğlu
     4255: [2418, 547]         # Ege Üni. -> Bornova Meydan MM, 5M Bornova Forum
   migros_yedek_bekleme_sn: 8
+  # Yemeksepeti: şube sayfası boş gelirse (şube kapanmış/kalkmış) sırayla denenecek yakın şubeler.
+  # Anahtar = asıl şubenin kodu. Menü adları aynı olmalı.
+  yemeksepeti_yedek_subeler:
+    aqfc:   # Starbucks Bebek (Boğaziçi) -> Etiler Nispetiye Cd (~1 km), Akmerkez (~1,5 km)
+      - https://www.yemeksepeti.com/restaurant/wvt4/starbucks-coffee-wvt4
+      - https://www.yemeksepeti.com/restaurant/zm3q/starbucks-coffee-zm3q
+  yemeksepeti_yedek_bekleme_sn: 45
   playwright_yedek: true                # gömülü menü verisi bulunamazsa gerçek tarayıcıyla dene
   konum:                                # Yemeksepeti/TGO menüyü teslimat adresine göre gösterebilir
     enlem: null                         # SABİT kampüs koordinatı girilecek (bkz. açık sorular)

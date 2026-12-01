@@ -31,6 +31,8 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
+from dataclasses import replace
 
 import requests
 
@@ -218,8 +220,33 @@ class YemeksepetiAdapter(KaynakAdapter):
         self.zaman_asimi = self.cekim_ayari.get("zaman_asimi_sn", 45)
         self.playwright_yedek = self.cekim_ayari.get("playwright_yedek", True)
         self.gorunur = self.cekim_ayari.get("tarayici_gorunur", False)
+        self.yedek_bekleme = float(self.cekim_ayari.get("yemeksepeti_yedek_bekleme_sn", 45))
 
     def sayfa_cek(self, sayfa: Sayfa) -> SayfaSonucu:
+        """Şube sayfası kapanmış/kalkmışsa (menü ve restoran bilgisi yok) ayarlar.yaml ->
+        cekim.yemeksepeti_yedek_subeler listesindeki yakın şubeler sırayla denenir."""
+        sonuc = self._sayfa_cek(sayfa)
+        if sonuc.durum != SayfaDurumu.SAYFA_YOK:
+            return sonuc
+        for yedek_url in self.yedek_subeler(sayfa):
+            time.sleep(self.yedek_bekleme)  # aynı siteye art arda istek atma
+            y = self._sayfa_cek(replace(sayfa, url=yedek_url))
+            if y.durum == SayfaDurumu.ENGELLENDI:
+                return y  # platform durdurulsun; zorlanmaz
+            if y.durum == SayfaDurumu.BASARILI:
+                y.sayfa_bilgisi = {**(y.sayfa_bilgisi or {}), "yedek_sube_url": yedek_url,
+                                   "ilk_sube_url": sayfa.url}
+                y.notlar = "; ".join(filter(None, [y.notlar, f"asıl şube sayfası boş; yedek şube kullanıldı: {yedek_url}"]))
+                log.info("   Yemeksepeti: %s yerine yedek şube %s", sayfa.url, yedek_url)
+                return y
+        return sonuc
+
+    def yedek_subeler(self, sayfa: Sayfa) -> list[str]:
+        tablo = self.cekim_ayari.get("yemeksepeti_yedek_subeler") or {}
+        kod = sayfa.sube_kodu or (re.search(r"/restaurant/([^/]+)/", sayfa.url) or [None, None])[1]
+        return [u for u in (tablo.get(kod) or []) if u != sayfa.url]
+
+    def _sayfa_cek(self, sayfa: Sayfa) -> SayfaSonucu:
         try:
             yanit = self.oturum.get(sayfa.url, timeout=self.zaman_asimi)
         except requests.RequestException as e:
