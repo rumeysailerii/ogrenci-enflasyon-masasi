@@ -25,8 +25,8 @@ def test_kira_mahalleleri_katalogda():
         u = katalog[uid]
         assert aktif_mi(u) and u["grup"] == "Kira – Marmara Göztepe" and u["cekim_sikligi"] == "aylik"
         assert u["birim_turu"] == "m2" and float(u["birim_miktar"]) == 1
-    kira = [u for u in katalog.values() if u["grup"].startswith("Kira") and aktif_mi(u)]
-    assert len({u["grup"] for u in kira}) == 6          # 6 kampüs çevresi
+    kira = [u for u in katalog.values() if u["grup"].startswith("Kira") and aktif_mi(u) and u["il"] == "istanbul"]
+    assert len({u["grup"] for u in kira}) == 6          # İstanbul'da 6 kampüs çevresi
     assert not aktif_mi(katalog["sahibindex__istanbul_kiralik_m2"])
     assert BIRIM_DONUSUM["m2"][1] == "TL/m²"
 
