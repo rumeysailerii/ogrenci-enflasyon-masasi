@@ -13,6 +13,9 @@
   </div>
   <h2>{{ kategori_adi }} ve alt kategorileri</h2>
   <div class="grafik" data-spec="{{ kategori_grafik }}"></div>
+  {% for kod, ad, yol in aylik_altlar %}
+    <p class="not">{{ ad }} ayda bir güncellendiği için bu haftalık grafikte gösterilmiyor; aylık seyri <a href="{{ yol }}?il={{ il.secili }}">{{ ad }} sayfasında</a>.</p>
+  {% endfor %}
   {% if gruplar %}
     <h2>Gruplar</h2>
     <form method="get">

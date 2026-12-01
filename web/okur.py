@@ -296,6 +296,11 @@ def alan(sayfa: str, il: str | None, grup: str | None) -> dict:
     return sonuc
 
 
+# Ayda bir veri gelen alt kategoriler: haftalık grafik ve tablolarda gösterilmez (hafta hafta düz
+# çizgi, ay başında sıçrama gibi görünür); aylık seyirleri kendi sayfalarında. {alt_kategori: sayfa yolu}
+AYLIK_ALT_SAYFALARI = {alt: f"/{sayfa}" for sayfa, (alt, _b, _a, aylik) in ALAN_SAYFALARI.items() if aylik}
+
+
 def kategoriler(il: str | None, kategori: str | None, secili_gruplar: list[str]) -> dict:
     hid, tum_df = yayimlanan()
     s = il_secimi(tum_df, il)
@@ -309,10 +314,14 @@ def kategoriler(il: str | None, kategori: str | None, secili_gruplar: list[str])
     if not kat:
         return sonuc
     gruplar_csv = {g["grup"]: g for g in _gruplar_csv()}
-    altlar = sorted({g["alt_kategori"] for g in gruplar_csv.values() if g["anket_kategorisi"] == kat}
-                    & set(df.loc[df["seviye"] == "alt_kategori", "kod"]), key=ad)
+    tum_altlar = {g["alt_kategori"] for g in gruplar_csv.values() if g["anket_kategorisi"] == kat}
+    # Ayda bir güncellenen alt kategoriler (kira) bu haftalık sayfada çizilmez; kendi sayfasında aylık gösterilir
+    sonuc["aylik_altlar"] = [(a, ad(a), AYLIK_ALT_SAYFALARI[a]) for a in sorted(tum_altlar & set(AYLIK_ALT_SAYFALARI), key=ad)
+                             if a in set(df.loc[df["seviye"] == "alt_kategori", "kod"])]
+    altlar = sorted((tum_altlar - set(AYLIK_ALT_SAYFALARI)) & set(df.loc[df["seviye"] == "alt_kategori", "kod"]), key=ad)
     gruplar = sorted({k for k in df.loc[df["seviye"] == "grup", "kod"]
-                      if k in gruplar_csv and gruplar_csv[k]["anket_kategorisi"] == kat})
+                      if k in gruplar_csv and gruplar_csv[k]["anket_kategorisi"] == kat
+                      and gruplar_csv[k]["alt_kategori"] not in AYLIK_ALT_SAYFALARI})
     secim = df[((df["seviye"] == "anket_kategorisi") & (df["kod"] == kat))
                | ((df["seviye"] == "alt_kategori") & df["kod"].isin(altlar))].copy()
     secim["seri"], secim["deger"] = secim["kod"].map(ad), secim["endeks"]

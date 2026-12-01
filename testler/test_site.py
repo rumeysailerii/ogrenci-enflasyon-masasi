@@ -271,3 +271,25 @@ def test_yemeksepeti_subesi_otomatik_cekime_girer(site):
         ("yemeksepeti", "zz9k", "otomatik", "Benim İkilim Menü")
     assert (pp["platform"], pp["sube_kodu"], pp["menu_adi"]) == ("trendyol_go", "987654", "Tavuk Menü")
     assert {"yemeksepeti__zz9k", "trendyol_go__987654"} <= set(sayfalari_olustur([bk, pp]))
+
+
+def test_kategoriler_sayfasinda_kira_haftalik_cizilmez(monkeypatch):
+    """Kira ayda bir güncellenir: Kategoriler sayfasının haftalık grafik ve tablolarında yer almaz,
+    yalnız Kira sayfasına (aylık) bağlantı verilir."""
+    from web import okur as w
+    satirlar = []
+    for h, k in [("2026-W48", 100.0), ("2026-W49", 101.0)]:
+        for seviye, kod in [("genel", "GENEL"), ("anket_kategorisi", "barinma"), ("alt_kategori", "kira"),
+                            ("alt_kategori", "yurt"), ("grup", "Kira – Boğaziçi"), ("grup", "Yurt (devlet)")]:
+            satirlar.append({"il": "istanbul", "seviye": seviye, "kod": kod, "donem": h, "endeks": k,
+                             "gozlem_sayisi": 1, "durum": "hesaplandi", "hesaplama_zamani": "2026-12-01T12:00"})
+    df = pd.DataFrame(satirlar)
+    monkeypatch.setattr(w, "yayimlanan", lambda: (1, df))
+    monkeypatch.setattr(w, "_gruplar_csv", lambda: [
+        {"grup": "Kira – Boğaziçi", "alt_kategori": "kira", "anket_kategorisi": "barinma"},
+        {"grup": "Yurt (devlet)", "alt_kategori": "yurt", "anket_kategorisi": "barinma"}])
+    s = w.kategoriler("istanbul", "barinma", [])
+    assert s["gruplar"] == ["Yurt (devlet)"]
+    assert all(r["grup"] != "Kira – Boğaziçi" for r in s["tablo"])
+    assert "Kira" not in s["kategori_grafik"] and [a[0] for a in s["aylik_altlar"]] == ["kira"]
+    assert s["aylik_altlar"][0][2] == "/kira"
