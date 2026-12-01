@@ -140,9 +140,12 @@ cekim:
   # Migros: ürün mağazada stokta yoksa sırayla denenecek yakın mağazalar ("Tıkla Gel Al"
   # teslim noktası numaraları). 'varsayilan' = mağaza seçilmemiş (İstanbul) ürünler.
   migros_yedek_magazalar:
-    varsayilan: [214, 3498]   # Mazharbey M (Göztepe), Kadıköy 216 MM
-    4214: [89, 5119]          # Kızılay -> Ankara Kolej M, MJet Saraçoğlu
-    4255: [2418, 547]         # Ege Üni. -> Bornova Meydan MM, 5M Bornova Forum
+    # İstanbul: Mazharbey M (Göztepe), Kadıköy 216 MM, 1071 Kadıköy M, Kuyubaşı M, Optimist Residence M
+    varsayilan: [214, 3498, 4084, 213, 3130]
+    # Kızılay -> Ankara Kolej M, MJet Saraçoğlu, Mion Meşrutiyet Cd, Mion G. Mustafa Kemal Blv, Mion Atatürk Blv
+    4214: [89, 5119, 3554, 3563, 3549]
+    # Ege Üni. -> Bornova Meydan MM, 5M Bornova Forum, Park Bornova M, Mion Meydan Bornova, MJet Bornova Metro
+    4255: [2418, 547, 3158, 3584, 5186]
   migros_yedek_bekleme_sn: 8
   # Yemeksepeti: şube sayfası boş gelirse (şube kapanmış/kalkmış) sırayla denenecek yakın şubeler.
   # Anahtar = asıl şubenin kodu. Menü adları aynı olmalı.
