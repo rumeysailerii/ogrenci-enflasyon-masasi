@@ -137,6 +137,13 @@ cekim:
   baglanti_kesilince_ek_bekleme_sn: 300
   engellenince_platformu_durdur: true   # bir sayfada bot koruması görülürse o platformun kalanını o hafta atla
   tarayici_gorunur: false               # true: Playwright pencereyi açık çalıştırır (headless kapalı)
+  # Migros: ürün mağazada stokta yoksa sırayla denenecek yakın mağazalar ("Tıkla Gel Al"
+  # teslim noktası numaraları). 'varsayilan' = mağaza seçilmemiş (İstanbul) ürünler.
+  migros_yedek_magazalar:
+    varsayilan: [214, 3498]   # Mazharbey M (Göztepe), Kadıköy 216 MM
+    4214: [89, 5119]          # Kızılay -> Ankara Kolej M, MJet Saraçoğlu
+    4255: [2418, 547]         # Ege Üni. -> Bornova Meydan MM, 5M Bornova Forum
+  migros_yedek_bekleme_sn: 8
   playwright_yedek: true                # gömülü menü verisi bulunamazsa gerçek tarayıcıyla dene
   konum:                                # Yemeksepeti/TGO menüyü teslimat adresine göre gösterebilir
     enlem: null                         # SABİT kampüs koordinatı girilecek (bkz. açık sorular)

@@ -36,6 +36,14 @@ başka bir ilin mağazasıyla karışmaz. Bilinen teslim noktaları:
     4214 = KARANFİL SK KIZILAY ANKARA M (Meşrutiyet Mh. Karanfil Sk, Çankaya)
     4255 = EGE ÜNİVERSİTESİ KAMPÜS M (Erzene Mh., Bornova/İzmir)
 
+YEDEK MAĞAZA (2026-12-01)
+Ürün seçili mağazada (ya da mağazasız ürünlerde sitenin varsayılan deposunda) stokta
+yoksa ya da o mağaza ürünü satmıyorsa, ayarlar.yaml -> cekim.migros_yedek_magazalar
+listesindeki yakın mağazalar sırayla denenir; stokta bulunan ilk mağazanın fiyatı alınır
+ve hangi mağazadan geldiği ham veriye (sayfa_bilgisi.yedek_teslim_noktasi) yazılır.
+Mağazaların listesi: POST /rest/delivery-bff/click-and-collect/pickup-points
+    {"latitude": .., "longitude": .., "filters": []}  -> pickUpPoints[].pickPointId
+
 robots.txt: /arama ve /*espv dışındaki adresler serbest (2026-11-23).
 """
 from __future__ import annotations
@@ -43,6 +51,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from decimal import Decimal
 
 import requests
@@ -119,12 +128,22 @@ def ld_json_coz(html: str) -> SayfaSonucu | None:
     return None
 
 
+def _yedek_gerekli(sonuc: SayfaSonucu, magaza: int | None) -> bool:
+    """Ürün bu mağazada stokta değil ya da seçili mağaza ürünü satmıyor mu?
+    (Ürün Migros'tan tamamen kalkmışsa - HTTP 404 - başka mağaza denenmez.)"""
+    if sonuc.durum == SayfaDurumu.BASARILI:
+        return bool(sonuc.ogeler) and not sonuc.ogeler[0].stokta
+    return sonuc.durum == SayfaDurumu.SAYFA_YOK and magaza is not None and sonuc.http_kodu == 200
+
+
 class MigrosAdapter(KaynakAdapter):
     platform = "migros"
 
     def __init__(self, ayarlar: dict):
         super().__init__(ayarlar)
         self.zaman_asimi = self.cekim_ayari.get("zaman_asimi_sn", 45)
+        # yedek mağaza denemeleri arasında kısa bekleme (aynı ürün, birkaç istek)
+        self.yedek_bekleme = float(self.cekim_ayari.get("migros_yedek_bekleme_sn", 8))
         self._oturumlar: dict[int | None, requests.Session] = {}
         self.oturum = self._yeni_oturum()
         self._oturumlar[None] = self.oturum
@@ -164,6 +183,30 @@ class MigrosAdapter(KaynakAdapter):
             return SayfaSonucu(SayfaDurumu.HATA, "yok",
                                hata_mesaji="kaynak_url'de Migros ürün kodu ('-p-xxxx') bulunamadı")
         magaza = magaza_numarasi(sayfa.url)
+        sonuc = self._magazadan(no, sayfa, magaza)
+        if not _yedek_gerekli(sonuc, magaza):
+            return sonuc
+        for yedek in self.yedek_magazalar(magaza):
+            time.sleep(self.yedek_bekleme)
+            y = self._magazadan(no, sayfa, yedek)
+            if y.durum == SayfaDurumu.ENGELLENDI:
+                break  # zorlanmaz; ilk mağazanın sonucu kalır
+            if y.durum == SayfaDurumu.BASARILI and y.ogeler and y.ogeler[0].stokta:
+                ilk = magaza if magaza is not None else "varsayılan"
+                y.sayfa_bilgisi = {**(y.sayfa_bilgisi or {}), "yedek_teslim_noktasi": yedek,
+                                   "ilk_teslim_noktasi": ilk}
+                y.notlar = f"ilk Migros mağazasında ({ilk}) yok/stokta yok; yakındaki yedek mağaza {yedek} kullanıldı"
+                log.info("   Migros: %s yerine yedek mağaza %s", ilk, yedek)
+                return y
+        return sonuc
+
+    def yedek_magazalar(self, magaza: int | None) -> list[int]:
+        """ayarlar.yaml -> cekim.migros_yedek_magazalar: {varsayilan: [...], <teslim noktası>: [...]}"""
+        tablo = self.cekim_ayari.get("migros_yedek_magazalar") or {}
+        liste = tablo.get("varsayilan" if magaza is None else magaza) or tablo.get(str(magaza)) or []
+        return [int(m) for m in liste if int(m) != magaza]
+
+    def _magazadan(self, no: int, sayfa: Sayfa, magaza: int | None) -> SayfaSonucu:
         oturum = self._magaza_oturumu(magaza)
         if isinstance(oturum, SayfaSonucu):
             return oturum

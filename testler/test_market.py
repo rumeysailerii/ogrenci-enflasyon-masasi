@@ -156,3 +156,67 @@ def test_migros_magazada_yoksa_genel_fiyat_alinmaz(monkeypatch):
     s = migros.MigrosAdapter({}).sayfa_cek(
         Sayfa("migros__a", "migros", "https://www.migros.com.tr/pinar-sut-1-l-p-a7ffda?magaza=4214", None))
     assert s.durum == SayfaDurumu.SAYFA_YOK and "4214" in s.hata_mesaji and not sayfa_istendi
+
+
+def _yedekli_oturum(stokta_olan: set, satilmayan: set = frozenset()):
+    """Mağazaya göre stok durumu dönen sahte Migros oturumu; istenen mağazaları kaydeder."""
+    istekler = []
+
+    class SahteOturum:
+        def __init__(self):
+            self.headers, self.magaza = {}, None
+
+        def post(self, url, json=None, **kw):
+            self.magaza = json["serviceAreaObjectId"]
+            return _SahteYanit(204)
+
+        def get(self, url, **kw):
+            istekler.append(self.magaza)
+            if self.magaza in satilmayan:
+                return _SahteYanit(200, {"successful": False, "errorDetail": "Product not found"})
+            return _SahteYanit(200, {"data": {"storeProductInfoDTO": {
+                "name": "Pınar Süt 1 L", "regularPrice": 8595, "salePrice": 8595,
+                "status": "IN_SALE" if self.magaza in stokta_olan else "OUT_OF_STOCK",
+                "storeId": self.magaza or 607}}})
+    return SahteOturum, istekler
+
+
+YEDEK_AYAR = {"cekim": {"migros_yedek_bekleme_sn": 0,
+                        "migros_yedek_magazalar": {"varsayilan": [214, 3498], 4214: [89, 5119]}}}
+
+
+def test_migros_stokta_yoksa_yakindaki_magazadan_ceker(monkeypatch):
+    oturum, istekler = _yedekli_oturum(stokta_olan={3498})
+    monkeypatch.setattr(migros.requests, "Session", oturum)
+    s = migros.MigrosAdapter(YEDEK_AYAR).sayfa_cek(
+        Sayfa("migros__a", "migros", "https://www.migros.com.tr/pinar-sut-1-l-p-a7ffda", None))
+    assert istekler == [None, 214, 3498]          # varsayılan depo, sonra yedekler sırayla
+    assert s.durum == SayfaDurumu.BASARILI and s.ogeler[0].stokta and s.ogeler[0].fiyat == Decimal("85.95")
+    assert s.sayfa_bilgisi["yedek_teslim_noktasi"] == 3498 and s.sayfa_bilgisi["magaza_id"] == 3498
+    assert "yedek mağaza 3498" in s.notlar
+
+
+def test_migros_secili_magaza_satmiyorsa_yedege_gecer(monkeypatch):
+    oturum, istekler = _yedekli_oturum(stokta_olan={89}, satilmayan={4214})
+    monkeypatch.setattr(migros.requests, "Session", oturum)
+    s = migros.MigrosAdapter(YEDEK_AYAR).sayfa_cek(
+        Sayfa("migros__a", "migros", "https://www.migros.com.tr/pinar-sut-1-l-p-a7ffda?magaza=4214", None))
+    assert istekler == [4214, 89] and s.ogeler[0].stokta
+    assert s.sayfa_bilgisi["ilk_teslim_noktasi"] == 4214 and s.sayfa_bilgisi["yedek_teslim_noktasi"] == 89
+
+
+def test_migros_yedeklerde_de_yoksa_ilk_sonuc_kalir(monkeypatch):
+    oturum, istekler = _yedekli_oturum(stokta_olan=set())
+    monkeypatch.setattr(migros.requests, "Session", oturum)
+    s = migros.MigrosAdapter(YEDEK_AYAR).sayfa_cek(
+        Sayfa("migros__a", "migros", "https://www.migros.com.tr/pinar-sut-1-l-p-a7ffda", None))
+    assert istekler == [None, 214, 3498]
+    assert not s.ogeler[0].stokta and "yedek_teslim_noktasi" not in s.sayfa_bilgisi
+
+
+def test_migros_stoktaysa_yedek_denenmez(monkeypatch):
+    oturum, istekler = _yedekli_oturum(stokta_olan={None})
+    monkeypatch.setattr(migros.requests, "Session", oturum)
+    s = migros.MigrosAdapter(YEDEK_AYAR).sayfa_cek(
+        Sayfa("migros__a", "migros", "https://www.migros.com.tr/pinar-sut-1-l-p-a7ffda", None))
+    assert istekler == [None] and s.ogeler[0].stokta
