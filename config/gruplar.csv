@@ -1,7 +1,7 @@
 grup,alt_kategori,anket_kategorisi,agirlik,birim_fiyat_birimi,aciklama
 Burger,disarida_yeme_icme,yemek,0.1152,TL/porsiyon,
-Tavuk,disarida_yeme_icme,yemek,0.0480,TL/porsiyon,
-Pizza,disarida_yeme_icme,yemek,0.0960,TL/porsiyon,
+Tavuk,disarida_yeme_icme,yemek,0.048,TL/porsiyon,
+Pizza,disarida_yeme_icme,yemek,0.096,TL/porsiyon,
 Dürüm,disarida_yeme_icme,yemek,0.0576,TL/porsiyon,
 Döner,disarida_yeme_icme,yemek,0.0768,TL/porsiyon,
 Pide,disarida_yeme_icme,yemek,0.0288,TL/porsiyon,
@@ -12,39 +12,39 @@ Pilav,disarida_yeme_icme,yemek,0.0384,TL/porsiyon,
 Çiğ köfte,disarida_yeme_icme,yemek,0.0384,TL/porsiyon,
 Tatlı,disarida_yeme_icme,yemek,0.0192,TL/porsiyon,
 Waffle,disarida_yeme_icme,yemek,0.0192,TL/porsiyon,
-Fırın/kahvaltı,disarida_yeme_icme,yemek,0.0480,TL/porsiyon,simit ve açma buraya
+Fırın/kahvaltı,disarida_yeme_icme,yemek,0.048,TL/porsiyon,simit ve açma buraya
 Yan ürün / alternatif,disarida_yeme_icme,yemek,0.0384,TL/porsiyon,
 Ekonomik alternatif,disarida_yeme_icme,yemek,0.0576,TL/porsiyon,
-Kahve,disarida_yeme_icme,yemek,0.0960,TL/porsiyon,
-Çay ve soğuk içecek,disarida_yeme_icme,yemek,0.0480,TL/porsiyon,"çay, 0,5 L su, ayran (manuel)"
-Yemekhane,disarida_yeme_icme,yemek,0.0480,TL/porsiyon,üniversite yemekhanesi / KYK yemek ücreti (manuel)
-Makarna (kafe),disarida_yeme_icme,yemek,0.0400,TL/porsiyon,kafelerde porsiyon makarna (market paket makarnası 'Makarna' grubunda)
+Kahve,disarida_yeme_icme,yemek,0.096,TL/porsiyon,
+Çay ve soğuk içecek,disarida_yeme_icme,yemek,0.048,TL/porsiyon,"çay, 0,5 L su, ayran (manuel)"
+Yemekhane,disarida_yeme_icme,yemek,0.048,TL/porsiyon,üniversite yemekhanesi / KYK yemek ücreti (manuel)
+Makarna (kafe),disarida_yeme_icme,yemek,0.04,TL/porsiyon,kafelerde porsiyon makarna (market paket makarnası 'Makarna' grubunda)
+Ekmek,market_gida,yemek,0.0833,TL/adet,"eşit grup ağırlığı (geçici, anket bekleniyor)"
+Yumurta,market_gida,yemek,0.0833,TL/adet,30'lu yumurta
+Süt,market_gida,yemek,0.0833,TL/L,1 L süt
+Beyaz peynir,market_gida,yemek,0.0833,TL/kg,
+Makarna,market_gida,yemek,0.0833,TL/kg,500 g makarna
+Pirinç,market_gida,yemek,0.0833,TL/kg,1 kg pirinç
+Ayçiçek yağı,market_gida,yemek,0.0833,TL/L,1 L ayçiçek yağı
+Hazır noodle,market_gida,yemek,0.0833,TL/adet,
+Sebze (domates / patates / soğan),market_gida,yemek,0.0833,TL/kg,
+Tavuk göğüs,market_gida,yemek,0.0833,TL/kg,
+Çay (paket),market_gida,yemek,0.0833,TL/kg,market çayı (kantin çayı ayrı grupta)
+Kahve (paket),market_gida,yemek,0.0837,TL/kg,market kahvesi (kafe kahveleri 'Kahve' grubunda)
+KYK yurt,yurt,barinma,1,TL/adet,aylık ücret
+Kira – Marmara Göztepe,kira,barinma,0.1429,TL/m²,kiralık ilan m² fiyatı (mahalle); Marmara Üniversitesi Göztepe kampüsü çevresi
+Kira – YTÜ Davutpaşa,kira,barinma,0.1429,TL/m²,kiralık ilan m² fiyatı (mahalle); Yıldız Teknik Üniversitesi Davutpaşa kampüsü çevresi
+Kira – YTÜ Yıldız,kira,barinma,0.1429,TL/m²,kiralık ilan m² fiyatı (mahalle); Yıldız Teknik Üniversitesi Beşiktaş (Yıldız) kampüsü çevresi
+Kira – Boğaziçi,kira,barinma,0.1429,TL/m²,kiralık ilan m² fiyatı (mahalle); Boğaziçi Üniversitesi Güney/Kuzey kampüs çevresi
+Kira – İTÜ Ayazağa,kira,barinma,0.1429,TL/m²,kiralık ilan m² fiyatı (mahalle); İTÜ Ayazağa kampüsü çevresi
+Kira – İstanbul Ü. Beyazıt,kira,barinma,0.1429,TL/m²,kiralık ilan m² fiyatı (mahalle); İstanbul Üniversitesi Beyazıt kampüsü çevresi
+Kira – şehir geneli,kira,barinma,0.1426,TL/m²,kiralık ilan m² fiyatı (mahalle); Ankara/İzmir şehir ortalaması; mahalle seçimi bekleniyor
+Elektrik,enerji,barinma,0.5,TL/kWh,tarife
+Doğalgaz,enerji,barinma,0.5,TL/m3,tarife
+Şampuan / diş macunu,kisisel_bakim,barinma,0.5,TL/adet,2026-12-02: sağlıktan barınmaya taşındı (sağlık kategorisi kaldırıldı)
+Deterjan / tuvalet kağıdı,kisisel_bakim,barinma,0.5,TL/adet,2026-12-02: sağlıktan barınmaya taşındı (sağlık kategorisi kaldırıldı)
 İstanbulkart,sehir_ici,ulasim,1,TL/adet,biniş ücreti
 Şehirlerarası otobüs,sehirlerarasi,ulasim,0.5,TL/adet,
 YHT,sehirlerarasi,ulasim,0.5,TL/adet,
-KYK yurt,yurt,barinma,1,TL/adet,aylık ücret
-Kira – Marmara Göztepe,kira,barinma,1,TL/m²,kiralık ilan m² fiyatı (mahalle); Marmara Üniversitesi Göztepe kampüsü çevresi
-Kira – YTÜ Davutpaşa,kira,barinma,1,TL/m²,kiralık ilan m² fiyatı (mahalle); Yıldız Teknik Üniversitesi Davutpaşa kampüsü çevresi
-Kira – YTÜ Yıldız,kira,barinma,1,TL/m²,kiralık ilan m² fiyatı (mahalle); Yıldız Teknik Üniversitesi Beşiktaş (Yıldız) kampüsü çevresi
-Kira – Boğaziçi,kira,barinma,1,TL/m²,kiralık ilan m² fiyatı (mahalle); Boğaziçi Üniversitesi Güney/Kuzey kampüs çevresi
-Kira – İTÜ Ayazağa,kira,barinma,1,TL/m²,kiralık ilan m² fiyatı (mahalle); İTÜ Ayazağa kampüsü çevresi
-Kira – İstanbul Ü. Beyazıt,kira,barinma,1,TL/m²,kiralık ilan m² fiyatı (mahalle); İstanbul Üniversitesi Beyazıt kampüsü çevresi
-Kira – şehir geneli,kira,barinma,1,TL/m²,kiralık ilan m² fiyatı (mahalle); Ankara/İzmir şehir ortalaması; mahalle seçimi bekleniyor
-Elektrik,enerji,barinma,0.5,TL/kWh,tarife
-Doğalgaz,enerji,barinma,0.5,TL/m3,tarife
-Dijital abonelik,dijital_abonelik,sosyal_yasam,1,TL/adet,Spotify / Netflix / YouTube Premium öğrenci
-Ekmek,market_gida,yemek,1,TL/adet,"eşit grup ağırlığı (geçici, anket bekleniyor)"
-Yumurta,market_gida,yemek,1,TL/adet,30'lu yumurta
-Süt,market_gida,yemek,1,TL/L,1 L süt
-Beyaz peynir,market_gida,yemek,1,TL/kg,
-Makarna,market_gida,yemek,1,TL/kg,500 g makarna
-Pirinç,market_gida,yemek,1,TL/kg,1 kg pirinç
-Ayçiçek yağı,market_gida,yemek,1,TL/L,1 L ayçiçek yağı
-Hazır noodle,market_gida,yemek,1,TL/adet,
-Sebze (domates / patates / soğan),market_gida,yemek,1,TL/kg,
-Tavuk göğüs,market_gida,yemek,1,TL/kg,
-Çay (paket),market_gida,yemek,1,TL/kg,market çayı (kantin çayı ayrı grupta)
-Kahve (paket),market_gida,yemek,1,TL/kg,market kahvesi (kafe kahveleri 'Kahve' grubunda)
-Şampuan / diş macunu,kisisel_bakim,barinma,1,TL/adet,2026-12-02: sağlıktan barınmaya taşındı (sağlık kategorisi kaldırıldı)
-Deterjan / tuvalet kağıdı,kisisel_bakim,barinma,1,TL/adet,2026-12-02: sağlıktan barınmaya taşındı (sağlık kategorisi kaldırıldı)
 Kırtasiye,kirtasiye,kirtasiye,1,TL/adet,"2026-12-02: kırtasiye ürünleri (defter, kalem, silgi, fotokopi…) tek grupta"
+Dijital abonelik,dijital_abonelik,sosyal_yasam,1,TL/adet,Spotify / Netflix / YouTube Premium öğrenci

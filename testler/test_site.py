@@ -168,6 +168,13 @@ def test_tek_urun_ekleme_sitede(site):
     assert "Eklendi: ege_u_yemekhanesi__ogle_yemegi_izmir" in r.text
 
 
+def test_grup_listesi_kategori_basliklariyla(site):
+    """Ürün ekleme formunda gruplar kategori / alt kategori başlıkları altında ve Kırtasiye listede."""
+    sayfa = _giris(site).get("/yonetici/urunler").text
+    assert '<optgroup label="Kırtasiye › Kırtasiye"><option>Kırtasiye</option></optgroup>' in sayfa
+    assert sayfa.index('label="Yemek › Dışarıda yeme-içme"') < sayfa.index('label="Yemek › Market gıda"')
+
+
 # --- Fiyat girişi ---------------------------------------------------------------
 def _ankara_urunleri(c):
     c.post("/yonetici/urunler/excel", files={"dosya": ("u.xlsx", _excel(URUN_TABLOSU), "x")})

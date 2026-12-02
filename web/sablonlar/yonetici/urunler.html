@@ -28,7 +28,7 @@
     <div><label for="u_il">İl</label><select id="u_il" name="il">{% for k, ad in il_secenekleri %}<option value="{{ k }}" {{ 'selected' if k == 'istanbul' else '' }}>{{ ad }}</option>{% endfor %}</select></div>
     <div><label for="u_marka">İşletme / market (şubesiyle)</label><input id="u_marka" name="marka_isletme" placeholder="ör. Migros (Kızılay)" required></div>
     <div><label for="u_urun">Ürün (marka, boy, gramaj)</label><input id="u_urun" name="urun" placeholder="ör. Pınar Süt 1 L" required></div>
-    <div><label for="u_grup">Grup</label><select id="u_grup" name="grup">{% for g in gruplar %}<option>{{ g }}</option>{% endfor %}</select></div>
+    <div><label for="u_grup">Grup</label><select id="u_grup" name="grup">{% for baslik, liste in grup_basliklari %}<optgroup label="{{ baslik }}">{% for g in liste %}<option>{{ g }}</option>{% endfor %}</optgroup>{% endfor %}</select></div>
     <div><label for="u_birim">Birim</label><select id="u_birim" name="birim_turu">{% for b in birimler %}<option>{{ b }}</option>{% endfor %}</select></div>
     <div><label for="u_miktar">Miktar</label><input id="u_miktar" name="birim_miktar" value="1" inputmode="decimal"></div>
     <div><label for="u_siklik">Sıklık</label><select id="u_siklik" name="cekim_sikligi"><option value="haftalik">haftalık</option><option value="aylik">aylık</option></select></div>

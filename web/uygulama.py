@@ -302,6 +302,15 @@ def belge_indir(request: Request, belge: str):
 
 
 # --- Ürünler --------------------------------------------------------------------
+def _grup_basliklari() -> list[tuple[str, list[str]]]:
+    """Ürün ekleme formundaki grup listesi: ana kategori / alt kategori başlıkları altında, gruplar.csv sırasıyla."""
+    from web.grafik import ad
+    basliklar: dict[str, list[str]] = {}
+    for g in y.gruplar(PROJE):
+        basliklar.setdefault(f"{ad(g['anket_kategorisi'])} › {ad(g['alt_kategori'])}", []).append(g["grup"])
+    return list(basliklar.items())
+
+
 def _urunler_sayfasi(request: Request, il: str = TUM_ILLER, ara: str = "", hepsi: bool = False, **ek) -> HTMLResponse:
     ayar = ayarlari_oku(PROJE)
     katalog = [u for u in urunleri_oku(PROJE, ayar) if il == TUM_ILLER or ilde_mi(u, il)]
@@ -313,9 +322,8 @@ def _urunler_sayfasi(request: Request, il: str = TUM_ILLER, ara: str = "", hepsi
     satirlar = [{"urun_id": u["urun_id"], "aktif": aktif_mi(u), "il": _il_adi(urun_ili(u)), "grup": u["grup"],
                  "isletme": u["marka_isletme"], "urun": u["urun"], "miktar": f"{u['birim_miktar']} {u['birim_turu']}",
                  "platform": u["platform"], "veritabaninda": bool(u.get("_veritabaninda"))} for u in katalog]
-    gruplar = y.gruplar(PROJE)
     return _sayfa(request, "yonetici/urunler.html", satirlar=satirlar[:400], toplam=len(satirlar), il=il, ara=ara,
-                  hepsi=hepsi, il_secenekleri=_il_secenekleri(), gruplar=[g["grup"] for g in gruplar],
+                  hepsi=hepsi, il_secenekleri=_il_secenekleri(), grup_basliklari=_grup_basliklari(),
                   birimler=["adet", "porsiyon", "g", "ml", "kwh", "m3", "m2"], bulut=y.bulut_modu(PROJE), **ek)
 
 
