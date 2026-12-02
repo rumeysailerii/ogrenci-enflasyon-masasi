@@ -169,10 +169,24 @@ def test_tek_urun_ekleme_sitede(site):
 
 
 def test_grup_listesi_kategori_basliklariyla(site):
-    """Ürün ekleme formunda gruplar kategori / alt kategori başlıkları altında ve Kırtasiye listede."""
+    """Ürün ekleme formunda gruplar kategori / alt kategori başlıkları altında; kırtasiye ve sağlık listede."""
     sayfa = _giris(site).get("/yonetici/urunler").text
-    assert '<optgroup label="Kırtasiye › Kırtasiye"><option>Kırtasiye</option></optgroup>' in sayfa
+    assert '<optgroup label="Kırtasiye › Yazı gereçleri"><option>Yazı gereçleri</option></optgroup>' in sayfa
+    assert '<optgroup label="Kırtasiye › Fotokopi"><option>Fotokopi</option></optgroup>' in sayfa
+    assert ('<optgroup label="Sağlık › Kişisel bakım"><option>Şampuan / diş macunu</option>'
+            '<option>Ped / hijyen</option></optgroup>') in sayfa
+    assert '<optgroup label="Barınma › Temizlik"><option>Deterjan / tuvalet kağıdı</option></optgroup>' in sayfa
     assert sayfa.index('label="Yemek › Dışarıda yeme-içme"') < sayfa.index('label="Yemek › Market gıda"')
+
+
+def test_kirtasiye_ve_saglik_urunu_eklenir(site):
+    """Yeni kırtasiye alt grubuna ve sağlık (ped) grubuna sitede ürün eklenebilir."""
+    c = _giris(site)
+    for grup, urun in (("Yazı gereçleri", "Kurşun kalem"), ("Ped / hijyen", "Hijyenik ped (10'lu)")):
+        r = c.post("/yonetici/urunler/ekle", data={"il": "ankara", "marka_isletme": "Deneme Kırtasiye", "urun": urun,
+                                                   "grup": grup, "birim_turu": "adet", "birim_miktar": "1",
+                                                   "cekim_sikligi": "aylik"})
+        assert "Eklendi:" in r.text, r.text[-400:]
 
 
 # --- Fiyat girişi ---------------------------------------------------------------

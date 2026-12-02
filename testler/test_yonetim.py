@@ -168,11 +168,11 @@ def test_market_urununde_magaza_zorunlu(proje):
 
 def test_kategori_agirliklari_yorumlar_korunur(proje):
     anket, alt = y.kategori_agirliklari(proje)
-    anket["yemek"], anket["barinma"] = 0.40, 0.30
+    anket["yemek"], anket["barinma"] = anket["barinma"], anket["yemek"]  # toplam değişmez
     y.kategori_agirliklarini_kaydet(proje, anket, alt)
     metin = (proje / "config/ayarlar.yaml").read_text(encoding="utf-8")
     assert "# Bu dosyayı herhangi bir metin düzenleyiciyle" in metin
-    assert y.kategori_agirliklari(proje)[0]["yemek"] == 0.40
+    assert y.kategori_agirliklari(proje)[0]["yemek"] == anket["yemek"]
     anket["yemek"] = 0.9
     with pytest.raises(y.GirisHatasi, match="toplamı"):
         y.kategori_agirliklarini_kaydet(proje, anket, alt)

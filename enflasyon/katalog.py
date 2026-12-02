@@ -26,7 +26,7 @@ ZORUNLU_SUTUNLAR = [
     "urun_id", "aktif", "il", "anket_kategorisi", "grup", "marka_isletme", "urun",
     "birim_turu", "birim_miktar", "platform", "kaynak_url", "agirlik", "cekim_sikligi",
 ]
-ANKET_KATEGORILERI = {"kirtasiye", "ulasim", "barinma", "yemek", "sosyal_yasam"}
+ANKET_KATEGORILERI = {"yemek", "barinma", "saglik", "ulasim", "kirtasiye", "sosyal_yasam"}
 BIRIM_TURLERI = {"porsiyon", "adet", "g", "ml", "kwh", "m3", "m2"}
 SIKLIKLAR = {"haftalik", "aylik"}
 EVET_HAYIR = {"evet": True, "hayır": False, "hayir": False}

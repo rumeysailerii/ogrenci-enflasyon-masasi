@@ -41,10 +41,15 @@ Kira – İstanbul Ü. Beyazıt,kira,barinma,0.1429,TL/m²,kiralık ilan m² fiy
 Kira – şehir geneli,kira,barinma,0.1426,TL/m²,kiralık ilan m² fiyatı (mahalle); Ankara/İzmir şehir ortalaması; mahalle seçimi bekleniyor
 Elektrik,enerji,barinma,0.5,TL/kWh,tarife
 Doğalgaz,enerji,barinma,0.5,TL/m3,tarife
-Şampuan / diş macunu,kisisel_bakim,barinma,0.5,TL/adet,2026-12-02: sağlıktan barınmaya taşındı (sağlık kategorisi kaldırıldı)
-Deterjan / tuvalet kağıdı,kisisel_bakim,barinma,0.5,TL/adet,2026-12-02: sağlıktan barınmaya taşındı (sağlık kategorisi kaldırıldı)
+Deterjan / tuvalet kağıdı,temizlik,barinma,1,TL/adet,2026-12-03: Barınma › Temizlik (kişisel bakımdan ayrıldı)
+Şampuan / diş macunu,kisisel_bakim,saglik,0.5,TL/adet,2026-12-03: Sağlık › Kişisel bakım (sağlık kategorisi geri açıldı)
+Ped / hijyen,kisisel_bakim,saglik,0.5,TL/adet,2026-12-03: Sağlık › Kişisel bakım; hijyenik ped vb.
 İstanbulkart,sehir_ici,ulasim,1,TL/adet,biniş ücreti
 Şehirlerarası otobüs,sehirlerarasi,ulasim,0.5,TL/adet,
 YHT,sehirlerarasi,ulasim,0.5,TL/adet,
-Kırtasiye,kirtasiye,kirtasiye,1,TL/adet,"2026-12-02: kırtasiye ürünleri (defter, kalem, silgi, fotokopi…) tek grupta"
+Yazı gereçleri,yazi_gerecleri,kirtasiye,1,TL/adet,"2026-12-03: silgi, kalem ucu, uçlu kalem, tükenmez"
+Defter ve kağıt,defter_kagit,kirtasiye,1,TL/adet,"2026-12-03: defterler, not defteri, çizim/eskiz ve resim defteri"
+Çizim ve ölçü gereçleri,cizim_olcu,kirtasiye,1,TL/adet,"2026-12-03: cetvel, gönye, pergel, resim çantası, maket bıçağı"
+Fotokopi,fotokopi,kirtasiye,1,TL/adet,2026-12-03: sayfa başı fotokopi (siyah-beyaz / renkli)
+Ofis gereçleri,ofis_gerecleri,kirtasiye,1,TL/adet,"2026-12-03: bant, zımba, makas, hesap makinesi"
 Dijital abonelik,dijital_abonelik,sosyal_yasam,1,TL/adet,Spotify / Netflix / YouTube Premium öğrenci

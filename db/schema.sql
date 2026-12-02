@@ -36,7 +36,7 @@ CREATE TABLE kaynaklar (
 CREATE TABLE urunler (
     urun_id          TEXT PRIMARY KEY,    -- 'marka__urun' (ör. burger_king__benim_ikilim)
     kaynak_id        TEXT NOT NULL REFERENCES kaynaklar(kaynak_id),
-    anket_kategorisi TEXT NOT NULL,       -- kirtasiye | ulasim | barinma | yemek | sosyal_yasam (saglik 2026-12-02 kaldırıldı)
+    anket_kategorisi TEXT NOT NULL,       -- yemek | barinma | saglik | ulasim | kirtasiye | sosyal_yasam
     grup             TEXT NOT NULL,       -- endeksin en alt toplama düzeyi (gruplar.csv'de tanımlı)
     marka_isletme    TEXT NOT NULL,
     urun             TEXT NOT NULL,       -- bizim listemizdeki ad

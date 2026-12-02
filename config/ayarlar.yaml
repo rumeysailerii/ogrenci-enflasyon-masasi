@@ -53,13 +53,15 @@ iller:
 # 1) Anket kategorileri: Anketten gelecek harcama payları. Toplamı 1 olmalı.
 #    Şimdilik YER TUTUCU değerler — anket sonuçları gelince güncellenecek.
 #    Ürünü olmayan kategori hesaplanmaz ve ağırlığı diğerlerine oransal
-#    dağıtılır. 2026-12-02: "Sağlık" kaldırıldı, yerine "Kırtasiye" geldi
-#    (sağlığın %5'i kırtasiyeye; şampuan/deterjan grupları barınmaya taşındı).
+#    dağıtılır. 2026-12-02: "Sağlık" kaldırıldı, yerine "Kırtasiye" geldi.
+#    2026-12-03: "Sağlık" geri açıldı (kişisel bakım: şampuan, diş macunu, ped); payı
+#    barınmanın eski kişisel bakım payından (0.35 x 0.08 ≈ 0.03) alındı.
 anket_kategorisi_agirliklari:
-  kirtasiye: 0.05
-  ulasim: 0.15
-  barinma: 0.35
   yemek: 0.35
+  barinma: 0.32
+  saglik: 0.03
+  ulasim: 0.15
+  kirtasiye: 0.05
   sosyal_yasam: 0.10
 
 # 2) Alt kategoriler: Bir anket kategorisinin içindeki pay. Her anket
@@ -68,19 +70,25 @@ alt_kategori_agirliklari:
   yemek:
     disarida_yeme_icme: 0.50
     market_gida: 0.50
-  ulasim:
-    sehir_ici: 0.80
-    sehirlerarasi: 0.20
-  barinma:                       # 2026-12-02: kisisel_bakim (şampuan, deterjan) sağlıktan taşındı
+  barinma:                       # 2026-12-03: temizlik (deterjan, tuvalet kağıdı) kişisel bakımın yerini aldı
     yurt: 0.38
     kira: 0.42
     enerji: 0.12
-    kisisel_bakim: 0.08
+    temizlik: 0.08
+  saglik:                        # 2026-12-03: şampuan / diş macunu ve ped
+    kisisel_bakim: 1.00
+  ulasim:
+    sehir_ici: 0.80
+    sehirlerarasi: 0.20
+  kirtasiye:                     # 2026-12-03: tek gruptan 5 alt kategoriye bölündü (YER TUTUCU)
+    yazi_gerecleri: 0.25
+    defter_kagit: 0.30
+    cizim_olcu: 0.15
+    fotokopi: 0.20
+    ofis_gerecleri: 0.10
   sosyal_yasam:                  # 2026-12-02: egitim_kirtasiye ayrı ana kategori oldu (kirtasiye)
     dijital_abonelik: 0.47
     kultur_eglence: 0.53
-  kirtasiye:
-    kirtasiye: 1.00
 
 # (Grupların alt kategori içindeki ağırlığı config/gruplar.csv'de,
 #  ürünlerin / mağazaların grup içindeki ağırlığı katalogdaki 'agirlik'
