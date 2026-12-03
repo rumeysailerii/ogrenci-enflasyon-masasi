@@ -77,6 +77,8 @@ yayımlanan endekse girmez.
 ### Zamanlama
 
 Ekipten birinin sürekli açık bilgisayarında launchd (macOS) ya da cron ile.
+Mac'te her şeyi (kurulum, `.env`, bağlantı denemesi, isteğe bağlı Vercel, launchd) tek
+seferde yapmak için `bash zamanlama/mac_kurulum.sh`; Supabase şifresi değişince de bunu çalıştırın.
 GitHub Actions'ı denemedik çünkü bulut IP'leri Yemeksepeti'nin bot korumasına takılıyor.
 
 ```bash
