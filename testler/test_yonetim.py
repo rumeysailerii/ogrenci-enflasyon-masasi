@@ -321,3 +321,14 @@ def test_menude_ad_bulunamayan_satir_onaylanamaz(proje):
     assert not next(r for r in y.onay_bekleyenler(proje) if r["gozlem_id"] == gid)["onaylanabilir"]
     with pytest.raises(y.GirisHatasi, match="onaylanamaz"):
         y.eslesmeleri_onayla(proje, [gid])
+
+
+def test_elle_onerilen_muadil_onay_bekleyenlerde(proje):
+    """Tarayıcıdan okunurken önerilen muadil (veri_kaynagi 'manuel', kontrol_edilmeli) listelenir ve onaylanabilir."""
+    from sqlalchemy import insert, update
+    gid = _bekleyen_gozlem_ekle(proje)
+    with vt.proje_motoru(proje, ayarlari_oku(proje)).begin() as bag:
+        bag.execute(update(vt.fiyat_gozlemleri).where(vt.fiyat_gozlemleri.c.gozlem_id == gid).values(veri_kaynagi="manuel"))
+    assert gid in {r["gozlem_id"] for r in y.onay_bekleyenler(proje)}
+    y.eslesmeleri_onayla(proje, [gid])
+    assert next(x for x in _gozlemler(proje, ONAY_URUNU) if x["gozlem_id"] == gid)["durum"] == "gecerli"

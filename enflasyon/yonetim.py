@@ -520,15 +520,17 @@ def kategori_agirliklarini_kaydet(proje: Path, anket: dict, alt: dict) -> None:
 # 4) ONAY BEKLEYEN EŞLEŞMELER
 # ---------------------------------------------------------------------------
 def onay_bekleyenler(proje: Path) -> list[dict]:
-    """Aktif ürünlerden EN SON otomatik gözlemi 'kontrol_edilmeli' olanlar (menüde bir ad bulundu ama
-    eşleşme belirsiz). Fiyatı bulunan satırlar onaylanabilir; onaylanınca o gözlem endekse girer."""
+    """Aktif ürünlerden EN SON gözlemi 'kontrol_edilmeli' olanlar: otomatik çekimde eşleşmesi belirsiz
+    kalanlar ve tarayıcıdan okunurken önerilen muadiller (veri_kaynagi 'manuel'). Fiyatı bulunan satırlar
+    onaylanabilir; onaylanınca o gözlem endekse girer."""
     from .katalog import urun_ili
     ayar = ayarlari_oku(proje)
     katalog = {u["urun_id"]: u for u in urunleri_oku(proje, ayar) if aktif_mi(u)}
     g, c, u = vt.fiyat_gozlemleri, vt.sayfa_cekimleri, vt.urunler
     with _motor(proje, ayar).connect() as bag:
         son = (select(g.c.urun_id, func.max(g.c.gozlem_id).label("gid"))
-               .where((g.c.veri_kaynagi == "otomatik") & (g.c.gecersiz == 0)).group_by(g.c.urun_id).subquery())
+               .where(g.c.veri_kaynagi.in_(["otomatik", "manuel"]) & (g.c.gecersiz == 0))
+               .group_by(g.c.urun_id).subquery())
         satirlar = bag.execute(
             select(g, c.c.ham_dosya, u.c.menu_adi)
             .join(son, g.c.gozlem_id == son.c.gid).join(c, g.c.cekim_id == c.c.cekim_id, isouter=True)
