@@ -167,6 +167,23 @@ def _kapali(request: Request, _hata):
     return _sayfa(request, "mesaj.html", baslik="Sayfa bulunamadı", tur="bilgi", metin="", durum_kodu=404)
 
 
+def _veritabani_hatasi(request: Request, hata):
+    """Veritabanına bağlanılamayınca (şifre, adres, ağ) çökmek yerine nedeni anlaşılır bir sayfada gösterir.
+    Hata metninin kendisi gösterilmez (adres/şifre parçası içerebilir)."""
+    neden = vt.baglanti_hatasi_nedeni(hata)
+    if request.url.path.startswith("/yonetici") and "şifre" in neden:
+        neden = ("Yönetici bağlantısının veritabanı şifresi kabul edilmedi. Supabase'te veritabanı şifresi değiştiyse "
+                 "ENFLASYON_DB_ADRES (Vercel ortam değişkenleri ve bilgisayardaki .env) yeni şifreyle güncellenmeli.")
+    return _sayfa(request, "mesaj.html", baslik="Veritabanına bağlanılamadı", tur="hata", metin=neden, durum_kodu=503)
+
+
+try:
+    from sqlalchemy.exc import OperationalError as _SqlBaglantiHatasi
+    app.add_exception_handler(_SqlBaglantiHatasi, _veritabani_hatasi)
+except ImportError:  # pragma: no cover
+    pass
+
+
 @app.get("/yonetici/giris", response_class=HTMLResponse)
 def giris_formu(request: Request):
     if yonetici_kapali():
