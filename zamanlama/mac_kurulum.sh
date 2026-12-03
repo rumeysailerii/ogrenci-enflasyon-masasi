@@ -22,18 +22,22 @@ UV="$(command -v uv || echo "$HOME/.local/bin/uv")"
 
 # --- 2) .env -------------------------------------------------------------------
 echo
-echo "Supabase → projeniz → Connect → 'Session pooler' adresini kopyalayın."
-echo "İçinde [YOUR-PASSWORD] yazan haliyle yapıştırın (şifreyi buraya YAZMAYIN)."
-.venv/bin/python - <<'PY'
+VARSAYILAN="postgresql://postgres.hvvgludsixppnonszrbf:[YOUR-PASSWORD]@aws-1-eu-central-1.pooler.supabase.com:5432/postgres"
+GECICI="$(mktemp)"
+cat > "$GECICI" <<'PY'
 import getpass, os, re, sys
 from pathlib import Path
 from urllib.parse import quote
 
-adres = input("Session pooler adresi: ").strip()
+tty = open("/dev/tty")
+print("Supabase adresi (Frankfurt projesi, Session pooler):")
+print("  " + os.environ["VARSAYILAN"])
+print("Bu doğruysa sadece Enter'a basın; başka bir adres kullanacaksanız onu yapıştırın.")
+sys.stdout.write("> "); sys.stdout.flush()
+adres = tty.readline().strip() or os.environ["VARSAYILAN"]
+adres, n = re.subn(r"\[YOUR-[A-Z-]*PASSWORD\]", "[YOUR-PASSWORD]", adres)
 if "[YOUR-PASSWORD]" not in adres or not adres.startswith("postgresql://"):
     sys.exit("Adres 'postgresql://' ile başlamalı ve içinde [YOUR-PASSWORD] olmalı. Hiçbir şey değişmedi.")
-if ":6543/" in adres:
-    print("Not: 6543 'Transaction pooler'. Session pooler (5432) tavsiye edilir; yine de devam ediliyor.")
 sifre = getpass.getpass("Yeni veritabanı şifresi (ekranda görünmez): ")
 if not sifre:
     sys.exit("Şifre boş. Hiçbir şey değişmedi.")
@@ -48,6 +52,8 @@ os.chmod(yol, 0o600)
 m = re.search(r"postgres\.([a-z0-9]+):.*@([^:/]+)", yeni)
 print(".env güncellendi" + (f" (proje {m.group(1)}, sunucu {m.group(2)})." if m else "."))
 PY
+VARSAYILAN="$VARSAYILAN" .venv/bin/python "$GECICI" < /dev/tty || { rm -f "$GECICI"; exit 1; }
+rm -f "$GECICI"
 
 # --- 3) Bağlantı ---------------------------------------------------------------
 echo
