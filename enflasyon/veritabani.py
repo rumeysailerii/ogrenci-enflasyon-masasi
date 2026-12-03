@@ -8,6 +8,7 @@ satırını değiştirmekle olur.
 from __future__ import annotations
 
 import os
+import re
 import warnings
 from datetime import date, datetime
 from decimal import Decimal
@@ -298,7 +299,20 @@ def veritabani_adresi(proje, ayar: dict) -> str:
     return _adres_duzelt(proje, adres)
 
 
+def _adres_temizle(adres: str) -> str:
+    """Panele/ortam değişkenine yapıştırırken sık yapılan hataları düzeltir: baştaki/sondaki
+    boşluk ve satır sonu, adresi saran tırnaklar, değerle birlikte yapıştırılan
+    'ENFLASYON_DB_ADRES=' gibi ad kısmı."""
+    adres = (adres or "").strip()
+    for _ in range(2):
+        adres = re.sub(r"^(export\s+)?ENFLASYON_(OKUR_)?DB_ADRES\s*=\s*", "", adres).strip()
+        if len(adres) >= 2 and adres[0] == adres[-1] and adres[0] in "\"'":
+            adres = adres[1:-1].strip()
+    return adres
+
+
 def _adres_duzelt(proje, adres: str) -> str:
+    adres = _adres_temizle(adres)
     if adres.startswith("sqlite:///") and not adres.startswith("sqlite:////"):
         # göreli SQLite yolu PROJE KLASÖRÜNE göre çözülür
         adres = "sqlite:///" + str(Path(proje) / adres.removeprefix("sqlite:///"))
@@ -334,7 +348,7 @@ def baglan(adres: str) -> Engine:
         # pool_pre_ping: kopmuş bağlantıyı fark et; prepare_threshold=None: Supabase'in
         # bağlantı havuzuyla (pooler) uyumlu olmak için sunucu tarafı hazır sorgu kullanma
         secenek = {"pool_pre_ping": True, "connect_args": {"prepare_threshold": None}, **_havuz_secenegi()}
-    motor = create_engine(adres, **secenek)
+    motor = _motor_olustur(adres, **secenek)
     meta.create_all(motor)  # tablolar yoksa oluşturur, varsa dokunmaz
     _endeks_il_gecisi(motor)
     _eksik_sutunlari_ekle(motor)
@@ -342,6 +356,16 @@ def baglan(adres: str) -> Engine:
         _satir_guvenligi_ac(motor)
     _MOTORLAR[adres] = motor
     return motor
+
+
+def _motor_olustur(adres: str, **secenek) -> Engine:
+    """create_engine; adres çözümlenemezse (ör. şifredeki @ # : kodlanmadan yazılmış) metninde
+    adres/şifre geçmeyen bir ArgumentError verir, site bunu anlaşılır bir sayfayla gösterir."""
+    from sqlalchemy.exc import ArgumentError
+    try:
+        return create_engine(adres, **secenek)
+    except (ArgumentError, ValueError):
+        raise ArgumentError("Veritabanı adresi çözümlenemedi (invalid)") from None
 
 
 def _havuz_secenegi() -> dict:
@@ -374,7 +398,7 @@ def salt_okunur_motor(proje, ayar: dict) -> Engine:
     if adres in _OKUR_MOTORLARI:
         return _OKUR_MOTORLARI[adres]
     if adres.startswith("postgresql"):
-        motor = create_engine(adres, pool_pre_ping=True, connect_args={"prepare_threshold": None}, **_havuz_secenegi())
+        motor = _motor_olustur(adres, pool_pre_ping=True, connect_args={"prepare_threshold": None}, **_havuz_secenegi())
 
         @event.listens_for(motor, "connect")
         def _salt_okunur(dbapi_baglanti, _kayit):

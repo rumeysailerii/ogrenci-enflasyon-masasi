@@ -171,15 +171,18 @@ def _veritabani_hatasi(request: Request, hata):
     """Veritabanına bağlanılamayınca (şifre, adres, ağ) çökmek yerine nedeni anlaşılır bir sayfada gösterir.
     Hata metninin kendisi gösterilmez (adres/şifre parçası içerebilir)."""
     neden = vt.baglanti_hatasi_nedeni(hata)
-    if request.url.path.startswith("/yonetici") and "şifre" in neden:
+    if request.url.path.startswith("/yonetici") and neden.startswith("Veritabanı şifre yanlış"):
         neden = ("Yönetici bağlantısının veritabanı şifresi kabul edilmedi. Supabase'te veritabanı şifresi değiştiyse "
                  "ENFLASYON_DB_ADRES (Vercel ortam değişkenleri ve bilgisayardaki .env) yeni şifreyle güncellenmeli.")
     return _sayfa(request, "mesaj.html", baslik="Veritabanına bağlanılamadı", tur="hata", metin=neden, durum_kodu=503)
 
 
 try:
+    # OperationalError: şifre/sunucu/ağ; ArgumentError: adres biçimi bozuk (ör. Vercel'de yanlış yapıştırılmış değer)
+    from sqlalchemy.exc import ArgumentError as _SqlAdresHatasi
     from sqlalchemy.exc import OperationalError as _SqlBaglantiHatasi
     app.add_exception_handler(_SqlBaglantiHatasi, _veritabani_hatasi)
+    app.add_exception_handler(_SqlAdresHatasi, _veritabani_hatasi)
 except ImportError:  # pragma: no cover
     pass
 

@@ -369,3 +369,21 @@ def test_kategori_sayfasinda_her_ilde_ayni_alt_kategoriler(monkeypatch):
     import json
     alan = lambda s: json.loads(s["kategori_grafik"])["layer"][0]["encoding"]["color"]["scale"]
     assert alan(ist) == alan(ank) and "Market gıda" in alan(ank)["domain"]
+
+
+def test_db_adresi_yapistirma_hatalari_temizlenir():
+    from enflasyon.veritabani import _adres_duzelt
+    beklenen = "postgresql+psycopg://u:p@h:5432/db"
+    for ham in ['"postgresql://u:p@h:5432/db"', "ENFLASYON_DB_ADRES=postgresql://u:p@h:5432/db",
+                " 'postgresql://u:p@h:5432/db'\n", 'ENFLASYON_DB_ADRES="postgresql://u:p@h:5432/db"']:
+        assert _adres_duzelt(".", ham) == beklenen
+
+
+def test_cozulemeyen_adres_sifreyi_gostermez():
+    import pytest
+    from sqlalchemy.exc import ArgumentError
+    from enflasyon.veritabani import _motor_olustur, baglanti_hatasi_nedeni
+    with pytest.raises(ArgumentError) as h:
+        _motor_olustur("postgresql+psycopg://postgres.x:gizli#s@d:e@sunucu:5432/postgres")
+    assert "gizli" not in str(h.value)
+    assert "biçimi bozuk" in baglanti_hatasi_nedeni(h.value)
