@@ -144,14 +144,14 @@ def test_market_agirliklari_il_bazinda(proje):
     ist = urun_agirliklari(proje, "istanbul")
     ank = urun_agirliklari(proje, "ankara")
     assert ist == ist_once
-    assert "sok__sut_a_ankara" not in ist and "sok__pinar_3_3_yagli_sut_1_l" not in ank
+    assert "sok__sut_a_ankara" not in ist and "sok__mis_bakraclik_sut_tam_yagli_1_l" not in ank
     assert ank["sok__sut_a_ankara"] == Decimal("0.125")
     # Ankara'da Süt için yalnız ŞOK var: kapsama %25
     assert kapsama_orani(proje, il="ankara")["Süt"] == Decimal("0.250")
     # il verilmezse her ürün kendi ilindeki ağırlığıyla döner
     hepsi = urun_agirliklari(proje)
     assert hepsi["sok__sut_a_ankara"] == Decimal("0.125")
-    assert hepsi["sok__pinar_3_3_yagli_sut_1_l"] == ist["sok__pinar_3_3_yagli_sut_1_l"]
+    assert hepsi["sok__mis_bakraclik_sut_tam_yagli_1_l"] == ist["sok__mis_bakraclik_sut_tam_yagli_1_l"]
 
 
 def test_tum_iller_urunu_her_ilin_agacina_girer(proje):
