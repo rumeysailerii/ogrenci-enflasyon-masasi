@@ -33,9 +33,9 @@ PROJE = Path(__file__).resolve().parent.parent
 app = FastAPI(title="Öğrenci Enflasyon Masası", docs_url=None, redoc_url=None, openapi_url=None)
 sablon = Jinja2Templates(directory=str(Path(__file__).parent / "sablonlar"))
 
-OKUR_MENU = [("/", "📈", "Genel bakış"), ("/kira", "🏠", "Kira"), ("/disarida", "🍽️", "Dışarıda yeme-içme"),
-             ("/market", "🛒", "Market alışverişi"), ("/kategoriler", "📊", "Kategoriler ve gruplar"),
-             ("/aylik", "🗓️", "Aylık değişim"), ("/yontem", "📐", "Yöntem"), ("/indir", "⬇️", "Veriyi indir")]
+OKUR_MENU = [("/", "📈", "Genel bakış"), ("/barinma", "🏠", "Barınma"), ("/kirtasiye", "✏️", "Kırtasiye"),
+             ("/saglik", "🩺", "Sağlık"), ("/yemek", "🍽️", "Yemek"), ("/aylik", "🗓️", "Aylık değişim"),
+             ("/indir", "⬇️", "Veriyi indir"), ("/yontem", "📐", "Yöntem")]
 YONETICI_MENU = [("/yonetici/kilavuz", "📘", "Kullanma kılavuzu"), ("/yonetici", "🛠️", "Panel"), ("/yonetici/fiyat", "✍️", "Fiyat girişi"),
                  ("/yonetici/urunler", "📦", "Ürünler"), ("/yonetici/eksik", "🧩", "Eksik veri"),
                  ("/yonetici/onay", "✅", "Onay bekleyenler"),
@@ -100,6 +100,16 @@ def sayfa_alan(request: Request, il: str | None = None, grup: str | None = None)
 @app.get("/kategoriler", response_class=HTMLResponse)
 def sayfa_kategoriler(request: Request, il: str | None = None, kategori: str | None = None):
     return _okur_sayfasi(request, "kategoriler.html", okur.kategoriler, il, kategori,
+                         request.query_params.getlist("g"))
+
+
+@app.get("/barinma", response_class=HTMLResponse)
+@app.get("/kirtasiye", response_class=HTMLResponse)
+@app.get("/saglik", response_class=HTMLResponse)
+@app.get("/yemek", response_class=HTMLResponse)
+def sayfa_kategori(request: Request, il: str | None = None):
+    """Kenar menüsündeki kategori sayfaları: kategori ve alt kategorileri, grupları."""
+    return _okur_sayfasi(request, "kategoriler.html", okur.kategoriler, il, request.url.path.strip("/"),
                          request.query_params.getlist("g"))
 
 

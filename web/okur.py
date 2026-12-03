@@ -11,7 +11,7 @@ import pandas as pd
 from enflasyon.endeks import hafta_baslangici
 from enflasyon.katalog import TUM_ILLER, ayarlari_oku, il_adi, iller, katalog_oku
 from enflasyon.veritabani import salt_okunur_motor
-from web.grafik import (ALANLAR, SEVIYE_ADLARI, ad, alan_grafigi, alan_ozeti, aylik_tablo, bulten_cumlesi, cizgi,
+from web.grafik import (ALANLAR, SERI_RENKLERI, SEVIYE_ADLARI, ad, alan_grafigi, alan_ozeti, aylik_tablo, bulten_cumlesi, cizgi,
                         cizgi_rengi, il_rengi, kart_html, kartlar_html, liste_html, stil, tr_sayi,
                         yayimlanan_hesaplama)
 
@@ -297,32 +297,36 @@ def alan(sayfa: str, il: str | None, grup: str | None) -> dict:
 AYLIK_ALT_SAYFALARI = {alt: f"/{sayfa}" for sayfa, (alt, _b, _a, aylik) in ALAN_SAYFALARI.items() if aylik}
 
 
+# Kenar menüsündeki kategori sayfaları (sıra = menü ve sekme sırası). Her biri /<kod> adresinde.
+KATEGORI_SAYFALARI = ["barinma", "kirtasiye", "saglik", "yemek"]
+
+
 def kategoriler(il: str | None, kategori: str | None, secili_gruplar: list[str]) -> dict:
     hid, tum_df = yayimlanan()
     s = il_secimi(tum_df, il)
     df = s["df"]
-    sonuc = {"kunye": kunye(hid, tum_df), "il": s}
-    if df.empty:
-        return sonuc
-    kategoriler_ = sorted(df.loc[df["seviye"] == "anket_kategorisi", "kod"].unique(), key=ad)
-    kat = kategori if kategori in kategoriler_ else (kategoriler_[0] if kategoriler_ else None)
-    sonuc.update({"kategoriler": [(k, ad(k)) for k in kategoriler_], "kategori": kat})
-    if not kat:
-        return sonuc
+    kat = kategori if kategori in KATEGORI_SAYFALARI else KATEGORI_SAYFALARI[0]
+    sonuc = {"kunye": kunye(hid, tum_df), "il": s, "kategoriler": [(k, ad(k)) for k in KATEGORI_SAYFALARI],
+             "kategori": kat, "kategori_adi": ad(kat)}
     gruplar_csv = {g["grup"]: g for g in _gruplar_csv()}
     tum_altlar = {g["alt_kategori"] for g in gruplar_csv.values() if g["anket_kategorisi"] == kat}
+    veri_altlar = set(df.loc[df["seviye"] == "alt_kategori", "kod"]) if not df.empty else set()
     # Ayda bir güncellenen alt kategoriler (kira) bu haftalık sayfada çizilmez; kendi sayfasında aylık gösterilir
-    sonuc["aylik_altlar"] = [(a, ad(a), AYLIK_ALT_SAYFALARI[a]) for a in sorted(tum_altlar & set(AYLIK_ALT_SAYFALARI), key=ad)
-                             if a in set(df.loc[df["seviye"] == "alt_kategori", "kod"])]
-    altlar = sorted((tum_altlar - set(AYLIK_ALT_SAYFALARI)) & set(df.loc[df["seviye"] == "alt_kategori", "kod"]), key=ad)
+    sonuc["aylik_altlar"] = [(a, ad(a), AYLIK_ALT_SAYFALARI[a]) for a in sorted(tum_altlar & set(AYLIK_ALT_SAYFALARI), key=ad)]
+    # Her ilde AYNI alt kategori listesi ve aynı renkler: o ilde verisi olmayanlar grafikte yoktur, altta yazılır
+    altlar = sorted(tum_altlar - set(AYLIK_ALT_SAYFALARI), key=ad)
+    renkler = {ad(kat): SERI_RENKLERI[0], **{ad(a): SERI_RENKLERI[(i + 1) % len(SERI_RENKLERI)] for i, a in enumerate(altlar)}}
+    sonuc["veri_yok_altlar"] = [ad(a) for a in altlar if a not in veri_altlar]
+    if df.empty or not ((df["seviye"] == "anket_kategorisi") & (df["kod"] == kat)).any():
+        sonuc["veri_yok"] = True
+        return sonuc
     gruplar = sorted({k for k in df.loc[df["seviye"] == "grup", "kod"]
                       if k in gruplar_csv and gruplar_csv[k]["anket_kategorisi"] == kat
                       and gruplar_csv[k]["alt_kategori"] not in AYLIK_ALT_SAYFALARI})
     secim = df[((df["seviye"] == "anket_kategorisi") & (df["kod"] == kat))
                | ((df["seviye"] == "alt_kategori") & df["kod"].isin(altlar))].copy()
     secim["seri"], secim["deger"] = secim["kod"].map(ad), secim["endeks"]
-    sonuc["kategori_adi"] = ad(kat)
-    sonuc["kategori_grafik"] = grafik(_cizgi(secim, "seri", "Endeks (baz = 100)"))
+    sonuc["kategori_grafik"] = grafik(_cizgi(secim, "seri", "Endeks (baz = 100)", renkler=renkler))
     g_sec = [g for g in secili_gruplar if g in gruplar] or gruplar[:5]
     sonuc.update({"gruplar": gruplar, "g_sec": g_sec})
     if g_sec:

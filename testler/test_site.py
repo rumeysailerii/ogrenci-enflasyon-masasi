@@ -58,7 +58,7 @@ def _giris(c):
 
 # --- Herkese açık sayfalar -------------------------------------------------------
 @pytest.mark.parametrize("yol", ["/", "/?il=ankara", "/kira", "/disarida", "/market", "/market?il=izmir", "/kategoriler",
-                                 "/aylik", "/yontem", "/indir", "/indir/haftalik.csv"])
+                                 "/barinma", "/kirtasiye", "/saglik", "/yemek", "/yemek?il=ankara", "/aylik", "/yontem", "/indir", "/indir/haftalik.csv"])
 def test_okur_sayfalari_acilir(site, yol):
     r = site.get(yol)
     assert r.status_code == 200 and "Traceback" not in r.text
@@ -341,3 +341,31 @@ def test_onay_bekleyenler_sayfasi(site):
         g = vt.fiyat_gozlemleri
         assert b.execute(select(g.c.durum).where(g.c.gozlem_id == gid)).scalar() == "gecerli"
     assert "seçilmedi" in c.post("/yonetici/onay", data={}).text
+
+
+def test_kenar_menusu_ve_kategori_sayfalari(site):
+    t = site.get("/").text
+    sira = [t.index(f'href="{y}') for y in ("/barinma", "/kirtasiye", "/saglik", "/yemek", "/aylik", "/indir", "/yontem")]
+    assert sira == sorted(sira)                        # menü sırası; Yöntem en sonda
+    assert 'href="/kira' not in t.split("</nav>")[0] and "Kategoriler ve gruplar" not in t
+    t = site.get("/yemek?il=istanbul").text
+    assert "<h1>Yemek</h1>" in t and 'href="/saglik?il=istanbul"' in t
+
+
+def test_kategori_sayfasinda_her_ilde_ayni_alt_kategoriler(monkeypatch):
+    """İstanbul'da verisi olan bir alt kategori Ankara'da yoksa da aynı renk/sırayla listelenir."""
+    from web import okur as w
+    satirlar = []
+    for il, altlar in (("istanbul", ["disarida_yeme_icme", "market_gida"]), ("ankara", ["disarida_yeme_icme"])):
+        for h in ("2026-W48", "2026-W49"):
+            for seviye, kod in [("genel", "GENEL"), ("anket_kategorisi", "yemek"),
+                                *[("alt_kategori", a) for a in altlar]]:
+                satirlar.append({"il": il, "seviye": seviye, "kod": kod, "donem": h, "endeks": 100.0,
+                                 "gozlem_sayisi": 1, "durum": "hesaplandi", "hesaplama_zamani": "2026-12-01T12:00"})
+    df = pd.DataFrame(satirlar)
+    monkeypatch.setattr(w, "yayimlanan", lambda: (1, df))
+    ist, ank = w.kategoriler("istanbul", "yemek", []), w.kategoriler("ankara", "yemek", [])
+    assert ist["veri_yok_altlar"] == [] and ank["veri_yok_altlar"] == ["Market gıda"]
+    import json
+    alan = lambda s: json.loads(s["kategori_grafik"])["layer"][0]["encoding"]["color"]["scale"]
+    assert alan(ist) == alan(ank) and "Market gıda" in alan(ank)["domain"]
