@@ -113,6 +113,8 @@ def test_belge_kaydi(proje):
 
 def test_grup_agirliklari(proje):
     # market dışı grup: kantin çayı + su (ikisini de aktif yap)
+    from testler.test_iller import _il_disi_satirlari_sil
+    _il_disi_satirlari_sil(proje, "config/katalog/yeme_icme_manuel.csv")   # gruptaki Ankara/İzmir kafeleri
     y.aktiflik_degistir(proje, "kampus_kantini__su_0_5_l", True, "test")
     g = "Çay ve soğuk içecek"
     y.grup_agirliklarini_kaydet(proje, g, {"kampus_kantini__cay_ince_belli": "0,7", "kampus_kantini__su_0_5_l": "0.3"})
