@@ -178,6 +178,15 @@ def calistir(proje: Path, platform: str | None = None, sadece: list[str] | None 
     if gorunur is not None:
         ayar.setdefault("cekim", {})["tarayici_gorunur"] = gorunur
 
+    # 0) Yönetim ekranında (internette de) onaylanan eşleşmelerin menü adlarını kataloğa işle
+    from .yonetim import bekleyen_onaylari_kataloga_isle, bulut_modu
+    if not bulut_modu(proje):
+        try:
+            for m in bekleyen_onaylari_kataloga_isle(proje):
+                log.info("onay kataloğa işlendi: %s", m)
+        except Exception:  # onay işlenemese de çekim sürsün
+            log.exception("onaylanan eşleşmeler kataloğa işlenemedi")
+
     # 1) Katalog kontrolü: HATA varsa çekim yapılmaz
     bulgular = kontrol_et(proje, sessiz=True)
     hatalar = [b for b in bulgular if b.seviye == "HATA"]

@@ -519,26 +519,119 @@ def kategori_agirliklarini_kaydet(proje: Path, anket: dict, alt: dict) -> None:
 # ---------------------------------------------------------------------------
 # 4) ONAY BEKLEYEN EŞLEŞMELER
 # ---------------------------------------------------------------------------
-def eslesmeleri_onayla(proje: Path, secilenler: list[dict]) -> list[str]:
-    """Seçilen eşleşmeleri kataloğa işler ve ilgili ham sayfaları yeniden eşleştirir."""
-    _dosya_degisikligi_izni(proje)
-    from .cekim import yeniden_isle
-    from .onay import kataloga_isle
-    if not secilenler:
+def onay_bekleyenler(proje: Path) -> list[dict]:
+    """Aktif ürünlerden EN SON otomatik gözlemi 'kontrol_edilmeli' olanlar (menüde bir ad bulundu ama
+    eşleşme belirsiz). Fiyatı bulunan satırlar onaylanabilir; onaylanınca o gözlem endekse girer."""
+    from .katalog import urun_ili
+    ayar = ayarlari_oku(proje)
+    katalog = {u["urun_id"]: u for u in urunleri_oku(proje, ayar) if aktif_mi(u)}
+    g, c, u = vt.fiyat_gozlemleri, vt.sayfa_cekimleri, vt.urunler
+    with _motor(proje, ayar).connect() as bag:
+        son = (select(g.c.urun_id, func.max(g.c.gozlem_id).label("gid"))
+               .where((g.c.veri_kaynagi == "otomatik") & (g.c.gecersiz == 0)).group_by(g.c.urun_id).subquery())
+        satirlar = bag.execute(
+            select(g, c.c.ham_dosya, u.c.menu_adi)
+            .join(son, g.c.gozlem_id == son.c.gid).join(c, g.c.cekim_id == c.c.cekim_id, isouter=True)
+            .join(u, g.c.urun_id == u.c.urun_id, isouter=True)
+            .where(g.c.durum == "kontrol_edilmeli")).mappings().all()
+        sonuc = []
+        for s in satirlar:
+            k = katalog.get(s["urun_id"])
+            if k is None:
+                continue
+            kod = None
+            ham = proje / s["ham_dosya"] if s["ham_dosya"] else None
+            if ham and s["bulunan_ad"] and ham.exists():
+                try:
+                    veri = json.loads(ham.read_text(encoding="utf-8"))
+                    kod = next((o.get("site_urun_kodu") for o in veri.get("ogeler", [])
+                                if o["ad"] == s["bulunan_ad"] and o.get("bolum") == s["bulunan_bolum"]), None)
+                except (OSError, ValueError):
+                    kod = None
+            onceki = vt.son_gecerli_gozlem(bag, s["urun_id"])
+            sonuc.append({"gozlem_id": s["gozlem_id"], "urun_id": s["urun_id"], "il": urun_ili(k),
+                          "isletme": k.get("marka_isletme"), "urun": k.get("urun"),
+                          "aranan": k.get("menu_adi") or s["menu_adi"] or k.get("urun"),
+                          "bulunan_ad": s["bulunan_ad"], "bolum": s["bulunan_bolum"], "site_urun_kodu": kod,
+                          "odenen": s["raf_fiyati"], "liste": s["normal_fiyat"],
+                          "onceki": onceki["raf_fiyati"] if onceki else None,
+                          "skor": s["eslesme_skoru"], "neden": (s["notlar"] or "").strip(),
+                          "ham_dosya": s["ham_dosya"], "tarih": s["gozlem_tarihi"],
+                          "onaylanabilir": bool(s["bulunan_ad"]) and s["raf_fiyati"] is not None})
+    return sorted(sonuc, key=lambda r: (r["il"], r["isletme"] or "", r["urun"] or ""))
+
+
+def eslesmeleri_onayla(proje: Path, gozlem_idler: list[int], onaylayan: str = "") -> list[str]:
+    """Seçilen bekleyen eşleşmeleri onaylar. Her yerde (internetteki kopyada da) çalışır:
+    1) gözlem 'gecerli' olur, o haftanın fiyatı endekse girer;
+    2) menüdeki ad veritabanına onay olarak yazılır; sitede eklenmiş (veritabanındaki) ürünlerde
+       kataloğa hemen, katalog DOSYASINDAKİ ürünlerde bilgisayarda (şimdi ya da haftalık çekimin
+       başında) işlenir. Böylece sonraki haftalarda ürün yeniden onaya düşmez."""
+    if not gozlem_idler:
         raise GirisHatasi("Onaylanacak satır seçilmedi.")
-    eksik = [s["urun_id"] for s in secilenler if not s.get("bulunan_ad")]
-    if eksik:
-        raise GirisHatasi(f"Bulunan adı olmayan satır onaylanamaz: {', '.join(eksik)}")
-    degisiklikler = kataloga_isle(proje, {s["urun_id"]: {"onerilen_menu_adi": s["bulunan_ad"],
-                                                         "site_urun_kodu": s.get("site_urun_kodu") or ""}
-                                          for s in secilenler})
-    hatalar = [str(b) for b in kontrol_et(proje, sessiz=True) if b.seviye == "HATA"]
-    if hatalar:
-        raise GirisHatasi("Onay işlendi ama katalog kontrolü hata verdi:\n" + "\n".join(hatalar))
-    dosyalar = sorted({proje / s["ham_dosya"] for s in secilenler if s.get("ham_dosya")})
-    if dosyalar:
-        yeniden_isle(proje, dosyalar)
-    return degisiklikler
+    bekleyen = {r["gozlem_id"]: r for r in onay_bekleyenler(proje)}
+    secilen = [bekleyen[i] for i in gozlem_idler if i in bekleyen]
+    if not secilen:
+        raise GirisHatasi("Seçilen satırlar artık onay beklemiyor (sayfayı yenileyin).")
+    olmaz = [r["urun_id"] for r in secilen if not r["onaylanabilir"]]
+    if olmaz:
+        raise GirisHatasi("Menüde ad ya da fiyat bulunamayan satır onaylanamaz: " + ", ".join(olmaz))
+    ayar = ayarlari_oku(proje)
+    zaman, g, o = vt.simdi(), vt.fiyat_gozlemleri, vt.eslesme_onaylari
+    kisi = (onaylayan or "").strip() or "yönetim ekranı"
+    mesajlar = []
+    with _motor(proje, ayar).begin() as bag:
+        for r in secilen:
+            bag.execute(update(g).where((g.c.gozlem_id == r["gozlem_id"]) & (g.c.durum == "kontrol_edilmeli"))
+                        .values(durum="gecerli", notlar=((r["neden"] + " ") if r["neden"] else "")
+                                + f"[eşleşme onaylandı: {kisi}, {zaman[:10]}]"))
+            bag.execute(insert(o).values(urun_id=r["urun_id"], gozlem_id=r["gozlem_id"], bulunan_ad=r["bulunan_ad"],
+                                         site_urun_kodu=r["site_urun_kodu"], onaylayan=kisi, zaman=zaman,
+                                         kataloga_islendi=0))
+            mesajlar.append(f"{r['isletme']} – {r['urun']}: “{r['bulunan_ad']}” onaylandı ({r['odenen']} TL endekse girer)")
+    mesajlar += bekleyen_onaylari_kataloga_isle(proje)
+    return mesajlar
+
+
+def bekleyen_onaylari_kataloga_isle(proje: Path) -> list[str]:
+    """Henüz kataloğa yazılmamış onayları işler: menu_adi ve site_urun_kodu güncellenir.
+    Veritabanındaki (sitede eklenmiş) ürünler her yerde, katalog dosyasındaki ürünler yalnız
+    bilgisayarda işlenir; internetteki kopyada bunlar bekler (haftalık çekim başında işlenir)."""
+    from .katalog import onbellek_temizle
+    from .onay import kataloga_isle
+    ayar = ayarlari_oku(proje)
+    o, k = vt.eslesme_onaylari, vt.katalog_ekleri
+    mesajlar, bulut = [], bulut_modu(proje)
+    with _motor(proje, ayar).begin() as bag:
+        bekleyen = bag.execute(select(o).where(o.c.kataloga_islendi == 0).order_by(o.c.onay_id)).mappings().all()
+        if not bekleyen:
+            return []
+        son = {r["urun_id"]: r for r in bekleyen}   # aynı ürün birden çok kez onaylandıysa sonuncusu
+        islenen_urunler = set()
+        db_satirlari = {r["urun_id"]: r for r in bag.execute(select(k).where(k.c.urun_id.in_(list(son)))).mappings()}
+        for uid, r in son.items():
+            if uid in db_satirlari:
+                s = json.loads(db_satirlari[uid]["satir"])
+                s["menu_adi"], s["site_urun_kodu"] = r["bulunan_ad"], r["site_urun_kodu"] or ""
+                bag.execute(update(k).where(k.c.urun_id == uid)
+                            .values(satir=json.dumps(s, ensure_ascii=False), guncellenme_zamani=vt.simdi()))
+                islenen_urunler.add(uid)
+                mesajlar.append(f"{uid}: katalogdaki menü adı “{r['bulunan_ad']}” oldu")
+        dosyadakiler = {uid: r for uid, r in son.items() if uid not in islenen_urunler}
+        if dosyadakiler and not bulut:
+            degisen = kataloga_isle(proje, {uid: {"onerilen_menu_adi": r["bulunan_ad"],
+                                                 "site_urun_kodu": r["site_urun_kodu"] or ""}
+                                           for uid, r in dosyadakiler.items()})
+            mesajlar += degisen
+            islenen_urunler |= set(dosyadakiler)  # katalogda artık olmayan ürünün onayı da kapanır
+        elif dosyadakiler:
+            mesajlar.append(f"{len(dosyadakiler)} ürünün menü adı katalog dosyasında; bilgisayardaki haftalık "
+                            "çekimin başında kataloğa işlenecek.")
+        if islenen_urunler:
+            bag.execute(update(o).where((o.c.kataloga_islendi == 0) & o.c.urun_id.in_(list(islenen_urunler)))
+                        .values(kataloga_islendi=1, islendi_zamani=vt.simdi()))
+    onbellek_temizle()
+    return mesajlar
 
 
 # ---------------------------------------------------------------------------

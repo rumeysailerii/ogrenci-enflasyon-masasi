@@ -38,6 +38,7 @@ OKUR_MENU = [("/", "📈", "Genel bakış"), ("/kira", "🏠", "Kira"), ("/disar
              ("/aylik", "🗓️", "Aylık değişim"), ("/yontem", "📐", "Yöntem"), ("/indir", "⬇️", "Veriyi indir")]
 YONETICI_MENU = [("/yonetici/kilavuz", "📘", "Kullanma kılavuzu"), ("/yonetici", "🛠️", "Panel"), ("/yonetici/fiyat", "✍️", "Fiyat girişi"),
                  ("/yonetici/urunler", "📦", "Ürünler"), ("/yonetici/eksik", "🧩", "Eksik veri"),
+                 ("/yonetici/onay", "✅", "Onay bekleyenler"),
                  ("/yonetici/yayimla", "📤", "Hesapla ve yayımla")]
 
 
@@ -451,6 +452,35 @@ def eksik(request: Request, hafta: str = "", il: str = TUM_ILLER, manuel: str = 
                   hafta_adi=okur.hafta_tarihi(hafta),
                   kategori_secenekleri=[("", "Tüm kategoriler"), *((k, ad(k)) for k in kategoriler)],
                   grup_secenekleri=[("", "Tüm gruplar"), *((g, g) for g in gruplar)], **ortak)
+
+
+# --- Onay bekleyen eşleşmeler -------------------------------------------------
+def _onay_sayfasi(request: Request, **ek) -> HTMLResponse:
+    try:
+        bekleyen = y.onay_bekleyenler(PROJE)
+    except Exception as e:  # veritabanı henüz yoksa
+        return _sayfa(request, "yonetici/onay.html", bekleyen=[], hata=f"Liste okunamadı: {e}", **ek)
+    for r in bekleyen:
+        r["il_adi"] = _il_adi(r["il"])
+    return _sayfa(request, "yonetici/onay.html", bekleyen=bekleyen, bulut=y.bulut_modu(PROJE), **ek)
+
+
+@app.get("/yonetici/onay", response_class=HTMLResponse)
+def onay(request: Request):
+    _yonetici(request)
+    return _onay_sayfasi(request)
+
+
+@app.post("/yonetici/onay", response_class=HTMLResponse)
+async def onay_gonder(request: Request):
+    _yonetici(request)
+    form = await request.form()
+    try:
+        secilen = [int(v) for v in form.getlist("gozlem_id")]
+        mesajlar = y.eslesmeleri_onayla(PROJE, secilen, str(form.get("kisi") or ""))
+    except ValueError as e:  # GirisHatasi da bir ValueError
+        return _onay_sayfasi(request, hata=str(e))
+    return _onay_sayfasi(request, mesaj="\n".join(mesajlar))
 
 
 # --- Hesapla ve yayımla -------------------------------------------------------

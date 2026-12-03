@@ -244,7 +244,6 @@ def test_bulut_modunda_dosya_degistiren_islemler_durur(proje, monkeypatch):
         lambda: y.magaza_tablosunu_kaydet(proje, y.magaza_tablosu(proje)),
         lambda: y.kategori_agirliklarini_kaydet(proje, *y.kategori_agirliklari(proje)),
         lambda: y.aktiflik_degistir(proje, "kampus_kantini__cay_ince_belli", False, "test"),
-        lambda: y.eslesmeleri_onayla(proje, [{"urun_id": "a", "bulunan_ad": "b"}]),
     ]
     for islem in islemler:
         with pytest.raises(y.GirisHatasi, match="internetteki kopyada"):
@@ -257,3 +256,68 @@ def test_kanit_tablosu_okur_kullanicisina_kapali():
     # okur kullanıcısına yalnızca endeks_degerleri açılır (db/okur_kullanici.sql); belgeler orada yok
     sql = (PROJE / "db/okur_kullanici.sql").read_text(encoding="utf-8").lower()
     assert "belgeler" not in sql
+
+
+# --- Onay bekleyen eşleşmeler ------------------------------------------------------
+ONAY_URUNU = "starbucks__filtre_kahve_coffee_of_the_week_sicak"
+
+
+def _bekleyen_gozlem_ekle(proje, urun_id=ONAY_URUNU, bulunan="Freshly Brewed Coffee - Coffee of The Week",
+                          fiyat="190.00"):
+    """Kataloğu veritabanına yansıtır ve ürüne 'kontrol_edilmeli' bir otomatik gözlem ekler."""
+    from sqlalchemy import insert
+    ayar = ayarlari_oku(proje)
+    motor = vt.proje_motoru(proje, ayar)
+    vt.katalogu_esitle(motor, urunleri_oku(proje, ayar))
+    with motor.begin() as bag:
+        return bag.execute(insert(vt.fiyat_gozlemleri).values(
+            urun_id=urun_id, gozlem_tarihi=BUGUN.isoformat(), donem="x", veri_kaynagi="otomatik",
+            durum="kontrol_edilmeli", raf_fiyati=Decimal(fiyat), normal_fiyat=Decimal(fiyat), indirimli=0,
+            birim_fiyat=Decimal(fiyat), birim_fiyat_birimi="TL/porsiyon", bulunan_ad=bulunan, eslesme_skoru=100,
+            notlar="belirsiz", kayit_zamani=vt.simdi())).inserted_primary_key[0]
+
+
+def _katalogdaki_menu_adi(proje, urun_id=ONAY_URUNU):
+    from enflasyon.katalog import onbellek_temizle
+    onbellek_temizle()
+    return next(u["menu_adi"] for u in urunleri_oku(proje, ayarlari_oku(proje)) if u["urun_id"] == urun_id)
+
+
+def test_onay_bekleyen_listelenir_ve_onaylaninca_endekse_girer(proje):
+    gid = _bekleyen_gozlem_ekle(proje)
+    bekleyen = {r["gozlem_id"]: r for r in y.onay_bekleyenler(proje)}
+    r = bekleyen[gid]
+    assert r["onaylanabilir"] and r["bulunan_ad"] == "Freshly Brewed Coffee - Coffee of The Week" and r["il"] == "istanbul"
+    mesajlar = y.eslesmeleri_onayla(proje, [gid], "Ayşe")
+    g = next(x for x in _gozlemler(proje, ONAY_URUNU) if x["gozlem_id"] == gid)
+    assert g["durum"] == "gecerli" and "eşleşme onaylandı: Ayşe" in g["notlar"]
+    assert _katalogdaki_menu_adi(proje) == "Freshly Brewed Coffee - Coffee of The Week"  # yerelde kataloğa hemen işlenir
+    assert gid not in {x["gozlem_id"] for x in y.onay_bekleyenler(proje)}
+    assert any("onaylandı" in m for m in mesajlar)
+    with pytest.raises(y.GirisHatasi, match="artık onay beklemiyor"):
+        y.eslesmeleri_onayla(proje, [gid])
+
+
+def test_onay_internette_dosyaya_dokunmaz_bilgisayarda_islenir(proje, monkeypatch):
+    gid = _bekleyen_gozlem_ekle(proje)
+    once = _katalogdaki_menu_adi(proje)
+    dosyalar = {p: p.read_bytes() for p in (proje / "config").rglob("*") if p.is_file()}
+    monkeypatch.setenv(y.BULUT_DEGISKENI, "1")
+    mesajlar = y.eslesmeleri_onayla(proje, [gid])
+    assert any("haftalık çekimin başında" in m for m in mesajlar)
+    assert {p: p.read_bytes() for p in (proje / "config").rglob("*") if p.is_file()} == dosyalar
+    g = next(x for x in _gozlemler(proje, ONAY_URUNU) if x["gozlem_id"] == gid)
+    assert g["durum"] == "gecerli"                       # fiyat internette de hemen endekse girer
+    assert _katalogdaki_menu_adi(proje) == once
+    monkeypatch.delenv(y.BULUT_DEGISKENI)
+    y.bekleyen_onaylari_kataloga_isle(proje)            # bilgisayardaki haftalık çekimin başında
+    assert _katalogdaki_menu_adi(proje) == "Freshly Brewed Coffee - Coffee of The Week"
+    with vt.proje_motoru(proje, ayarlari_oku(proje)).connect() as bag:
+        assert bag.execute(select(vt.eslesme_onaylari.c.kataloga_islendi)).scalars().all() == [1]
+
+
+def test_menude_ad_bulunamayan_satir_onaylanamaz(proje):
+    gid = _bekleyen_gozlem_ekle(proje, bulunan=None)
+    assert not next(r for r in y.onay_bekleyenler(proje) if r["gozlem_id"] == gid)["onaylanabilir"]
+    with pytest.raises(y.GirisHatasi, match="onaylanamaz"):
+        y.eslesmeleri_onayla(proje, [gid])

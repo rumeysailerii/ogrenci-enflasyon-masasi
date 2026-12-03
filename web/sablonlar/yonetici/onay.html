@@ -1,0 +1,38 @@
+{% extends "yonetici/_taban.html" %}
+{% from "_parcalar.html" import mesajlar %}
+{% block yonetici %}
+<h1>✅ Onay bekleyenler</h1>
+{{ mesajlar(mesaj, hata) }}
+<p>Otomatik çekimde menüde bir ürün bulundu ama adı katalogdakinden farklı ya da eşleşme belirsiz. Bu ürünler
+  <b>kontrol edilmeli</b> olarak kalır ve onaylanana kadar endekse girmez.</p>
+<ul class="not">
+  <li>Menüde bulunan ürün doğruysa satırı seçip onaylayın: o haftanın fiyatı endekse girer, menüdeki ad kataloğa yazılır
+    ve sonraki haftalarda ürün yeniden onaya düşmez.</li>
+  <li>Bulunan ürün yanlışsa onaylamayın; satır bekler. Ürünü değiştirmek ya da kapatmak için “Ürünler” sayfasını kullanın.</li>
+  {% if bulut %}<li>Katalog dosyasındaki ürünlerin menü adı, bilgisayardaki haftalık çekimin başında kataloğa işlenir.</li>{% endif %}
+</ul>
+
+{% if bekleyen %}
+<form method="post" action="/yonetici/onay">
+  <div class="tablo-kap"><table>
+    <tr><th>Onayla</th><th>il</th><th>işletme</th><th>ürün</th><th>katalogdaki ad</th><th>menüde bulunan</th>
+      <th>ödenen</th><th>liste</th><th>önceki / baz</th><th>skor</th><th>tarih</th><th>neden</th></tr>
+    {% for r in bekleyen %}
+    <tr>
+      <td>{% if r.onaylanabilir %}<input type="checkbox" id="g{{ r.gozlem_id }}" name="gozlem_id" value="{{ r.gozlem_id }}" aria-label="{{ r.isletme }} – {{ r.urun }} onayla">{% else %}<span class="not" title="Menüde ad ya da fiyat bulunamadı">—</span>{% endif %}</td>
+      <td>{{ r.il_adi }}</td><td>{{ r.isletme }}</td><td>{{ r.urun }}</td><td>{{ r.aranan }}</td>
+      <td><b>{{ r.bulunan_ad or '—' }}</b>{% if r.bolum %}<br><span class="not">{{ r.bolum }}</span>{% endif %}</td>
+      <td class="s">{{ r.odenen if r.odenen is not none else '—' }}</td><td class="s">{{ r.liste if r.liste is not none else '—' }}</td>
+      <td class="s">{{ r.onceki if r.onceki is not none else '—' }}</td>
+      <td class="s">{{ r.skor if r.skor is not none else '' }}</td><td>{{ r.tarih }}</td>
+      <td class="not">{{ r.neden }}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  <div class="satir" style="margin-top:1rem">
+    <div><label for="kisi">Onaylayan (ad / rumuz)</label><input id="kisi" name="kisi"></div>
+    <button class="ana" type="submit">Seçilenleri onayla</button>
+  </div>
+</form>
+{% elif not hata %}<div class="mesaj basari">Onay bekleyen eşleşme yok.</div>{% endif %}
+{% endblock %}

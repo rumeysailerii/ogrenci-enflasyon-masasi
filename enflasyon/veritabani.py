@@ -194,6 +194,22 @@ ESKI_HESAPLAMA_ILI = "istanbul"
 # yazılamaz; ürün satırı burada saklanır ve katalog okunurken CSV satırlarına eklenir
 # (enflasyon/katalog.py -> urunleri_oku). `python -m enflasyon urunleri-dosyaya-tasi`
 # ile CSV'lere aktarılıp buradan silinebilir. RLS açık; okur kullanıcısı göremez.
+# Yönetim ekranında onaylanan eşleşmeler ("menüde bulunan ad doğru"). Onay anında ilgili
+# gözlem 'gecerli' yapılır; menüdeki ad katalog dosyasına bilgisayardaki haftalık çekimin
+# başında işlenir (internetteki kopyada dosyalar yazılamaz). kataloga_islendi: 0 bekliyor, 1 işlendi.
+eslesme_onaylari = Table(
+    "eslesme_onaylari", meta,
+    Column("onay_id", Integer, primary_key=True),
+    Column("urun_id", Text, nullable=False),
+    Column("gozlem_id", Integer),
+    Column("bulunan_ad", Text, nullable=False),
+    Column("site_urun_kodu", Text),
+    Column("onaylayan", Text),
+    Column("zaman", Text, nullable=False),
+    Column("kataloga_islendi", Integer, nullable=False, default=0),
+    Column("islendi_zamani", Text),
+)
+
 katalog_ekleri = Table(
     "katalog_ekleri", meta,
     Column("urun_id", Text, primary_key=True),

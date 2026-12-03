@@ -85,7 +85,7 @@ def test_yonetici_sifre_ister(site):
     assert site.post("/yonetici/giris", data={"sifre": "yanlis-sifre"}).status_code == 401
     c = _giris(site)
     t = c.get("/yonetici/kilavuz").text
-    assert "Kısa kullanma kılavuzu" in t and "Onay bekleyen" not in t
+    assert "Kısa kullanma kılavuzu" in t and 'href="/yonetici/onay"' in t
     site.cookies.set("em_yonetici", "9999999999.sahte")
     assert site.get("/yonetici", follow_redirects=False).status_code == 303
 
@@ -314,3 +314,30 @@ def test_kategoriler_sayfasinda_kira_haftalik_cizilmez(monkeypatch):
     assert all(r["grup"] != "Kira – Boğaziçi" for r in s["tablo"])
     assert "Kira" not in s["kategori_grafik"] and [a[0] for a in s["aylik_altlar"]] == ["kira"]
     assert s["aylik_altlar"][0][2] == "/kira"
+
+
+def test_onay_bekleyenler_sayfasi(site):
+    """Menüde bulunan adı belirsiz ürün listelenir; internetteki kopyada da onaylanabilir."""
+    from decimal import Decimal
+    c = _giris(site)
+    adres = vt.veritabani_adresi(PROJE, ayarlari_oku(PROJE))
+    m = vt.baglan(adres)
+    vt.katalogu_esitle(m, urunleri_oku(PROJE, ayarlari_oku(PROJE)))
+    uid = "starbucks__filtre_kahve_coffee_of_the_week_sicak"
+    with m.begin() as b:
+        gid = b.execute(insert(vt.fiyat_gozlemleri).values(
+            urun_id=uid, gozlem_tarihi=date.today().isoformat(), donem="x", veri_kaynagi="otomatik",
+            durum="kontrol_edilmeli", raf_fiyati=Decimal("190"), normal_fiyat=Decimal("190"), indirimli=0,
+            bulunan_ad="Freshly Brewed Coffee - Coffee of The Week", eslesme_skoru=100,
+            kayit_zamani=vt.simdi())).inserted_primary_key[0]
+    t = c.get("/yonetici").text
+    assert "/yonetici/onay" in t and "Onay bekleyenler" in t
+    t = c.get("/yonetici/onay").text
+    assert "Freshly Brewed Coffee - Coffee of The Week" in t and f'value="{gid}"' in t
+    r = c.post("/yonetici/onay", data={"gozlem_id": str(gid), "kisi": "Ayşe"})
+    assert r.status_code == 200 and "onaylandı" in r.text and "haftalık çekimin başında" in r.text
+    assert "Onay bekleyen eşleşme yok" in r.text
+    with m.connect() as b:
+        g = vt.fiyat_gozlemleri
+        assert b.execute(select(g.c.durum).where(g.c.gozlem_id == gid)).scalar() == "gecerli"
+    assert "seçilmedi" in c.post("/yonetici/onay", data={}).text
