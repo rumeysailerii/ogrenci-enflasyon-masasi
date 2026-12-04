@@ -182,10 +182,12 @@ def test_grup_listesi_kategori_basliklariyla(site):
 def test_kirtasiye_ve_saglik_urunu_eklenir(site):
     """Yeni kırtasiye alt grubuna ve sağlık (ped) grubuna sitede ürün eklenebilir."""
     c = _giris(site)
-    for grup, urun in (("Yazı gereçleri", "Kurşun kalem"), ("Ped / hijyen", "Hijyenik ped (10'lu)")):
-        r = c.post("/yonetici/urunler/ekle", data={"il": "ankara", "marka_isletme": "Deneme Kırtasiye", "urun": urun,
+    # Ped grubu market ürünü (katalogda market satırları var): mağaza seçilmeli
+    for grup, urun, marka, magaza in (("Yazı gereçleri", "Kurşun kalem", "Deneme Kırtasiye", ""),
+                                      ("Ped / hijyen", "Hijyenik ped (10'lu)", "BİM", "bim")):
+        r = c.post("/yonetici/urunler/ekle", data={"il": "ankara", "marka_isletme": marka, "urun": urun,
                                                    "grup": grup, "birim_turu": "adet", "birim_miktar": "1",
-                                                   "cekim_sikligi": "aylik"})
+                                                   "cekim_sikligi": "aylik", "magaza": magaza})
         assert "Eklendi:" in r.text, r.text[-400:]
 
 
