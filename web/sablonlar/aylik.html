@@ -4,12 +4,15 @@
 {% block icerik %}
 <h1>Aylık değişim</h1>
 <p class="kunye">{{ kunye }}</p>
-<p>Aylık endeks, ayın haftalık endekslerinin ortalamasıdır. Değişimler bir önceki aya ve geçen yılın aynı ayına göredir.</p>
+<p><b>Haftalık endeks</b> satırlarında ayın değeri, ayın son haftasının endeksidir; aylık değişim önceki ayın son
+  haftasına göre toplam değişimdir (içinde bulunulan ayda: ay başından bu yana). <b>Aylık endeks</b> satırları ayda bir
+  fiyatı toplanan ürünlerdir (kira, kırtasiye …); kırtasiyenin değişimi ay içi değişimdir (ayın son haftası ÷ ilk
+  haftası). Yıllık değişim geçen yılın aynı ayına göredir.</p>
 {{ il_secici(il, "/aylik") }}
 {% if satirlar %}
   <div class="tablo-kap"><table>
-    <tr><th>ay</th><th>düzey</th><th>ad</th><th>aylık ort. endeks</th><th>aylık %</th><th>yıllık %</th></tr>
-    {% for r in satirlar %}<tr><td>{{ r.ay }}</td><td>{{ r.duzey }}</td><td>{{ r.ad }}</td><td class="s">{{ r.endeks }}</td><td class="s">{{ r.aylik }}</td><td class="s">{{ r.yillik }}</td></tr>{% endfor %}
+    <tr><th>ay</th><th>endeks</th><th>düzey</th><th>ad</th><th class="s">endeks değeri</th><th class="s">aylık %</th><th class="s">yıllık %</th></tr>
+    {% for r in satirlar %}<tr><td>{{ r.ay }}</td><td>{{ r.tur }}</td><td>{{ r.duzey }}</td><td>{{ r.ad }}</td><td class="s">{{ r.endeks }}</td><td class="s">{{ r.aylik }}</td><td class="s">{{ r.yillik }}</td></tr>{% endfor %}
   </table></div>
   {% if bos %}<p class="not">Aylık değişim ikinci aydan, yıllık değişim on üçüncü aydan itibaren hesaplanır.</p>{% endif %}
 {% else %}

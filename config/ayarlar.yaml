@@ -30,6 +30,9 @@ katalog_dosyalari:
   - config/katalog/kirtasiye.csv
 
 gruplar_dosyasi: config/gruplar.csv
+# Fiyatları internetten çekilen marketler (2026-12-13): kendi siteleri ya da Yemeksepeti / A101 Kapıda /
+# Cepte Şok üzerinden. Katalogda 'manuel' platformlu olsalar da eksik veri listesinde "otomatik" sayılır.
+otomatik_cekilen_magazalar: [Migros, BİM, A101, ŞOK, CarrefourSA]
 # Market ürünlerinde hangi marketin ne kadar ağırlık aldığı (Kural 3). Yönetim ekranından düzenlenebilir.
 magaza_agirliklari_dosyasi: config/magaza_agirliklari.csv
 
@@ -70,13 +73,13 @@ alt_kategori_agirliklari:
   yemek:
     disarida_yeme_icme: 0.50
     market_gida: 0.50
-  barinma:                       # 2026-12-03: temizlik (deterjan, tuvalet kağıdı) kişisel bakımın yerini aldı
-    yurt: 0.38
-    kira: 0.42
+  barinma:                       # 2026-12-13: barınmada yalnız kira (aylık); temizlik sağlığa geçti
+    yurt: 0.38                   #   yurt ve enerjinin şu an aktif ürünü yok
+    kira: 0.50
     enerji: 0.12
-    temizlik: 0.08
-  saglik:                        # 2026-12-03: şampuan / diş macunu ve ped
-    kisisel_bakim: 1.00
+  saglik:                        # 2026-12-13: temizlik (deterjan, tuvalet kağıdı) barınmadan geldi
+    kisisel_bakim: 0.67          #   YER TUTUCU: her grup eşit (3 grup)
+    temizlik: 0.33
   ulasim:
     sehir_ici: 0.80
     sehirlerarasi: 0.20
@@ -99,6 +102,10 @@ alt_kategori_agirliklari:
 # ---------------------------------------------------------------------
 endeks:
   baz_donem: 2026-W48              # baz = 100 kabul edilen hafta
+  # Haftalık endeks yalnız haftalık ürünlerle, aylık endeks aylık ürünlerle hesaplanır (2026-12-13).
+  # Bu kategorilerin aylık ürünleri ayın İLK ve SON haftasında toplanır; aylık değişimleri
+  # ay içi değişimdir (son hafta ÷ ilk hafta). Eksik veri listesine de yalnız bu iki haftada düşer.
+  ay_ici_kategoriler: [kirtasiye]
   grup_ici_yontem: jevons          # ağırlıklı geometrik ortalama
   # Endekse hangi fiyat girer? (karar: 2026-11-23, bkz. docs/YONTEM.md)
   #   raf_fiyati   : öğrencinin ÖDEDİĞİ fiyat. Menüde herkese koşulsuz gösterilen

@@ -13,7 +13,10 @@
   <h2>Alanlar birlikte</h2>
   <div class="iki-b">
     <div class="grafik" data-spec="{{ alanlar_grafik }}"></div>
-    <div>{{ alanlar_liste|safe }}<p class="not">Kira ayda bir güncellenir, değişimi aylıktır; diğerleri haftalıktır.</p></div>
+    <div>{{ alanlar_liste|safe }}<p class="not">Haftalık endeks yalnız her hafta fiyatı toplanan ürünlerle hesaplanır; değişim geçen haftaya göredir,
+      "bu ay" ise ayın başından (önceki ayın son haftasından) bu yana toplam değişimdir. Barınma (kira) ve kırtasiyenin
+      verileri aylık çekilir: bunlar haftalık endekse girmez, yukarıdaki <b>aylık endeks</b> kartlarında yalnız aylık
+      değişimleriyle görünür. Kırtasiyenin aylık değişimi ay içi değişimdir (ayın son haftası ÷ ilk haftası).</p></div>
   </div>
   {% if tahmini %}<p class="not">Tahmini: {{ tahmini|join(", ") }} — bu dönem yeni fiyat yoktu; veri gelince düzeltilir.</p>{% endif %}
   {% if tek_hafta %}<p class="not">Şu an yalnızca baz haftası var; çizgiler ikinci haftadan itibaren oluşacak.</p>{% endif %}

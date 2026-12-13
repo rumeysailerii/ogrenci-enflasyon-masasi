@@ -37,6 +37,15 @@ def site(tmp_path, monkeypatch):
                         hesaplama_id=1, il=il, seviye=seviye, kod=kod, donem=donem, endeks=deger, gozlem_sayisi=3,
                         hesaplama_zamani="2026-12-01T10:00:00+03:00", yontem_surumu="v2|raf_fiyati|test_dahil=0",
                         durum="baz" if donem == "2026-W48" else "hesaplandi"))
+            # Aynı hesaplamada aylık endeks (dönem = ay): kira ve kırtasiye
+            for donem, deger in (("2026-11", 100.0), ("2026-12", 101.5)):
+                for seviye, kod in (("genel", "GENEL"), ("anket_kategorisi", "barinma"), ("alt_kategori", "kira"),
+                                    ("grup", "Kira – Boğaziçi"), ("anket_kategorisi", "kirtasiye"),
+                                    ("alt_kategori", "fotokopi"), ("grup", "Fotokopi")):
+                    b.execute(insert(vt.endeks_degerleri).values(
+                        hesaplama_id=1, il=il, seviye=seviye, kod=kod, donem=donem, endeks=deger, gozlem_sayisi=2,
+                        hesaplama_zamani="2026-12-01T10:00:00+03:00", yontem_surumu="v3|raf_fiyati|test_dahil=0",
+                        durum="baz" if donem == "2026-11" else "hesaplandi"))
     for ad, deger in {"ENFLASYON_DB_ADRES": adres, "ENFLASYON_OKUR_DB_ADRES": adres, "ENFLASYON_BULUT": "1",
                       "ENFLASYON_YONETICI_SIFRE_OZETI": yetki.ozet_uret(SIFRE)}.items():
         monkeypatch.setenv(ad, deger)
@@ -175,7 +184,7 @@ def test_grup_listesi_kategori_basliklariyla(site):
     assert '<optgroup label="Kırtasiye › Fotokopi"><option>Fotokopi</option></optgroup>' in sayfa
     assert ('<optgroup label="Sağlık › Kişisel bakım"><option>Şampuan / diş macunu</option>'
             '<option>Ped / hijyen</option></optgroup>') in sayfa
-    assert '<optgroup label="Barınma › Temizlik"><option>Deterjan / tuvalet kağıdı</option></optgroup>' in sayfa
+    assert '<optgroup label="Sağlık › Temizlik"><option>Deterjan / tuvalet kağıdı</option></optgroup>' in sayfa
     assert sayfa.index('label="Yemek › Dışarıda yeme-içme"') < sayfa.index('label="Yemek › Market gıda"')
 
 
@@ -296,26 +305,41 @@ def test_yemeksepeti_subesi_otomatik_cekime_girer(site):
     assert {"yemeksepeti__zz9k", "trendyol_go__987654"} <= set(sayfalari_olustur([bk, pp]))
 
 
-def test_kategoriler_sayfasinda_kira_haftalik_cizilmez(monkeypatch):
-    """Kira ayda bir güncellenir: Kategoriler sayfasının haftalık grafik ve tablolarında yer almaz,
-    yalnız Kira sayfasına (aylık) bağlantı verilir."""
+def test_barinma_sayfasi_aylik_endeksten(monkeypatch):
+    """Barınma (yalnız kira) ayda bir toplanır: sayfası aylık endeksten çizilir (eksen: ay), haftalık
+    endekste barınma yoktur."""
     from web import okur as w
-    satirlar = []
-    for h, k in [("2026-W48", 100.0), ("2026-W49", 101.0)]:
-        for seviye, kod in [("genel", "GENEL"), ("anket_kategorisi", "barinma"), ("alt_kategori", "kira"),
-                            ("alt_kategori", "yurt"), ("grup", "Kira – Boğaziçi"), ("grup", "Yurt (devlet)")]:
-            satirlar.append({"il": "istanbul", "seviye": seviye, "kod": kod, "donem": h, "endeks": k,
-                             "gozlem_sayisi": 1, "durum": "hesaplandi", "hesaplama_zamani": "2026-12-01T12:00"})
-    df = pd.DataFrame(satirlar)
-    monkeypatch.setattr(w, "yayimlanan", lambda: (1, df))
+    def satirlar(donemler, kodlar):
+        return pd.DataFrame([{"il": "istanbul", "seviye": seviye, "kod": kod, "donem": h, "endeks": k,
+                              "gozlem_sayisi": 1, "durum": "hesaplandi", "hesaplama_zamani": "2026-12-01T12:00"}
+                             for h, k in donemler for seviye, kod in kodlar])
+    haftalik = satirlar([("2026-W48", 100.0), ("2026-W49", 101.0)], [("genel", "GENEL"), ("anket_kategorisi", "yemek")])
+    aylik = satirlar([("2026-11", 100.0), ("2026-12", 102.0)],
+                     [("genel", "GENEL"), ("anket_kategorisi", "barinma"), ("alt_kategori", "kira"),
+                      ("grup", "Kira – Boğaziçi")])
+    monkeypatch.setattr(w, "_yayimlanan", lambda: (1, haftalik, aylik))
     monkeypatch.setattr(w, "_gruplar_csv", lambda: [
         {"grup": "Kira – Boğaziçi", "alt_kategori": "kira", "anket_kategorisi": "barinma"},
         {"grup": "Yurt (devlet)", "alt_kategori": "yurt", "anket_kategorisi": "barinma"}])
     s = w.kategoriler("istanbul", "barinma", [])
-    assert s["gruplar"] == ["Yurt (devlet)"]
-    assert all(r["grup"] != "Kira – Boğaziçi" for r in s["tablo"])
-    assert "Kira" not in s["kategori_grafik"] and [a[0] for a in s["aylik_altlar"]] == ["kira"]
-    assert s["aylik_altlar"][0][2] == "/kira"
+    assert s["aylik_kat"] and s["gruplar"] == ["Kira – Boğaziçi"] and s["aylik_altlar"] == []
+    assert '"Ay"' in s["kategori_grafik"] and "Kas 2026" in s["kategori_grafik"]
+    assert s["tablo"][0]["grup"] == "Kira – Boğaziçi" and s["son_donem"] == "Aralık 2026"
+
+
+def test_genel_bakis_haftalik_ve_aylik_kartlar(site):
+    """Haftalık kartlarda haftalık ve aylık (ay başından) değişim; barınma ve kırtasiye yalnız aylık, notlu."""
+    t = site.get("/?il=istanbul").text
+    assert "Haftalık endeks" in t and "bu hafta" in t and "bu ay (Aralık)" in t
+    assert "Aylık endeks" in t and "Barınma" in t and "Kırtasiye" in t
+    assert "Veriler aylık çekilir (kira)" in t and "Veriler aylık çekilir (ayın ilk ve son haftası)" in t
+    assert "Aralık ayında toplam" in t
+
+
+def test_tema_dugmesi_ve_sayi_basliklari(site):
+    t = site.get("/aylik").text
+    assert "temaDegistir()" in t and "[data-tema=koyu]" in t
+    assert '<th class="s">aylık %</th>' in t and "Aylık" in t
 
 
 def test_onay_bekleyenler_sayfasi(site):

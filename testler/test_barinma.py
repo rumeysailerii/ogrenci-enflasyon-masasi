@@ -33,7 +33,7 @@ def test_kira_mahalleleri_katalogda():
 
 def test_aylik_kira_endeksi(tmp_path):
     """Kasım -> Aralık, Marmara grubu: Göztepe ve Feneryolu +%5, diğer üçü sabit.
-    Grup = exp((2·ln1,05)/5)·100 = 101,97; Kasım haftaları 100 kalır.
+    Grup = exp((2·ln1,05)/5)·100 = 101,97 (Aralık); Kasım 100.
     Gözlem tarihi verinin ait olduğu aydır (kaynak bir ay sonra yayımlasa da)."""
     from enflasyon.endeks import calistir
     shutil.copytree(PROJE / "config", tmp_path / "config")
@@ -50,9 +50,12 @@ def test_aylik_kira_endeksi(tmp_path):
                     raf_fiyati=f, normal_fiyat=f, indirimli=0, miktar=1, birim="m2", giren_kisi="test",
                     belge="kanit.png", kayit_zamani=f"{tarih}T12:00:00+03:00"))
     s = calistir(tmp_path, kaydet=False)
-    g = {r["donem"]: r["endeks"] for r in s["satirlar"] if r["seviye"] == "grup" and r["kod"] == "Kira – Marmara Göztepe"}
-    assert g["2026-W48"] == pytest.approx(100)
-    assert g["2026-W49"] == pytest.approx(100 * math.exp(2 * math.log(1.05) / 5), abs=1e-3)
+    # Kira aylık endekste (dönem = ay); haftalık endekse girmez
+    assert not any(r["kod"].startswith("Kira") for r in s["satirlar"])
+    g = {r["donem"]: r["endeks"] for r in s["aylik_endeks"]
+         if r["il"] == "istanbul" and r["seviye"] == "grup" and r["kod"] == "Kira – Marmara Göztepe"}
+    assert g["2026-11"] == pytest.approx(100)
+    assert g["2026-12"] == pytest.approx(100 * math.exp(2 * math.log(1.05) / 5), abs=1e-3)
 
 
 def test_her_mahallenin_iki_kaynagi_var():

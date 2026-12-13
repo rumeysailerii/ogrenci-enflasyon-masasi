@@ -41,7 +41,7 @@ Kira – İstanbul Ü. Beyazıt,kira,barinma,0.1429,TL/m²,kiralık ilan m² fiy
 Kira – şehir geneli,kira,barinma,0.1426,TL/m²,kiralık ilan m² fiyatı (mahalle); Ankara/İzmir şehir ortalaması; mahalle seçimi bekleniyor
 Elektrik,enerji,barinma,0.5,TL/kWh,tarife
 Doğalgaz,enerji,barinma,0.5,TL/m3,tarife
-Deterjan / tuvalet kağıdı,temizlik,barinma,1,TL/adet,2026-12-03: Barınma › Temizlik (kişisel bakımdan ayrıldı)
+Deterjan / tuvalet kağıdı,temizlik,saglik,1,TL/adet,2026-12-13: Sağlık › Temizlik (barınmada yalnız kira kaldı)
 Şampuan / diş macunu,kisisel_bakim,saglik,0.5,TL/adet,2026-12-03: Sağlık › Kişisel bakım (sağlık kategorisi geri açıldı)
 Ped / hijyen,kisisel_bakim,saglik,0.5,TL/adet,2026-12-03: Sağlık › Kişisel bakım; hijyenik ped vb.
 İstanbulkart,sehir_ici,ulasim,1,TL/adet,biniş ücreti

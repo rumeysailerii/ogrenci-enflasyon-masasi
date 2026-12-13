@@ -18,6 +18,7 @@
 {% macro bulten_kutusu(b) -%}
   <div class="kutu"><div class="iki">
     <div class="em-bulten"><p class="em-ust">{{ b.ust }}</p><p class="em-buyuk">{{ b.buyuk }}</p>
+      {% if b.ay %}<p class="em-ay">{{ b.ay|safe }}</p>{% endif %}
       <p class="em-cumle">{{ b.cumle|safe }}</p></div>
     <div class="grafik" data-spec="{{ b.grafik }}"></div>
   </div></div>

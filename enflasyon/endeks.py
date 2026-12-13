@@ -32,6 +32,16 @@ Dönem:       ISO hafta (ör. 2026-W48). Baz dönem = ayarlar.yaml → endeks.ba
    katıldığı hafta bağlı olduğu üst düğümün o haftaki değeriyle başlar ("yeni"); böylece
    üst endekste yapay sıçrama olmaz.
 
+8) Haftalık ve aylık endeks AYRI hesaplanır (2026-12-13):
+   * Haftalık endeks yalnız her hafta fiyatı toplanan ürünlerle (katalog: cekim_sikligi = haftalik).
+   * Aylık endeks ayda bir toplanan ürünlerle (kira, kırtasiye, İstanbul'da elle girilen kafe ürünleri);
+     dönem = ay ("2026-12"), baz ay = baz haftasının ayı. Aylık ürünün o ayki fiyatı ayın son gözlemidir;
+     zincir bağı bir önceki ayın fiyatıyla kurulur.
+   * "Ay içi" kategoriler (ayarlar → endeks.ay_ici_kategoriler; kırtasiye) ayın ilk ve son haftasında
+     toplanır; ayın bağı = son haftanın fiyatı ÷ ilk haftanın fiyatı (ay içi değişim). Ürünün ilk
+     gözlemi başlangıç fiyatıdır.
+   İki endeks birbirine karışmaz: aylık ürünler haftalık endeksi aşağı/yukarı çekmez.
+
 7) İller: Yukarıdaki hesap her il için ayrı yapılır (İstanbul, Ankara, İzmir; ayarlar.yaml →
    iller). Bir ilin ağacında o ilin ürünleri ve her ilde geçerli ('tum') ürünler bulunur.
    "Tüm iller" serisi (il kodu 'tum'), her düzeyde (genel, kategori, alt kategori, grup)
@@ -54,7 +64,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-YONTEM_SURUMU = "v2"        # v2: il bazında hesap + "tüm iller" serisi
+YONTEM_SURUMU = "v3"        # v2: il bazında hesap + "tüm iller" serisi; v3: haftalık ve aylık endeks ayrı
 
 
 # ---------------------------------------------------------------------------
@@ -81,6 +91,26 @@ def hafta_listesi(bas: str, son: str) -> list[str]:
     while t <= bitis:
         sonuc.append(hafta_kodu(t))
         t += timedelta(days=7)
+    return sonuc
+
+
+def ayin_haftalari(ay: str) -> list[str]:
+    """Ayın ISO haftaları (perşembesi o ayda olan haftalar), sırayla."""
+    t = date.fromisoformat(ay + "-01")
+    t -= timedelta(days=t.weekday())            # ayın ilk gününü içeren haftanın pazartesisi
+    haftalar = []
+    for i in range(6):
+        h = hafta_kodu(t + timedelta(days=7 * i))
+        if hafta_ayi(h) == ay:
+            haftalar.append(h)
+    return haftalar
+
+
+def ay_listesi(bas: str, son: str) -> list[str]:
+    sonuc, a = [], bas
+    while a <= son:
+        sonuc.append(a)
+        a = _ay_ekle(a, 1)
     return sonuc
 
 
@@ -133,14 +163,19 @@ def _yerine_koy(d: Dugum, t: str, onceki: str, bag: float) -> None:
 
 
 def hesapla(kok: Dugum, seriler: dict[str, dict[str, tuple[float, bool]]],
-            haftalar: list[str], baz: str, tahmin_siniri: int = 3) -> list[str]:
+            haftalar: list[str], baz: str, tahmin_siniri: int = 3,
+            oranlar: dict[str, dict[str, float]] | None = None) -> list[str]:
     """Ağaçtaki her düğümün haftalık endeksini hesaplar (düğümlere yazar).
 
     seriler: {urun_id: {hafta: (birim_fiyat, tasinmis_mi)}}
     tahmin_siniri: fiyatı eksik bir ürünün fiyatı en fazla kaç hafta tahmin edilir
                    (grubundaki diğer ürünlerin değişimiyle; bkz. YONTEM.md 6.5)
+    oranlar: {urun_id: {dönem: oran}} — bu ürünlerin bağı bir önceki dönemin fiyatıyla değil,
+             verilen oranla kurulur (ay içi değişim: son hafta ÷ ilk hafta). Bu ürünlerin
+             seriler'deki değeri yalnız "o dönem fiyatı var" anlamına gelir; fiyatları tahmin edilmez.
     Döndürür: uyarı mesajları listesi.
     """
+    oranli = oranlar or {}
     uyarilar = []
     # Sıfır ya da negatif fiyat (site hatası, yanlış giriş) EKSİK sayılır: o hafta ürünün
     # fiyatı, kendi son fiyatı × grubunun değişimi olarak tahmin edilir (madde 5).
@@ -175,15 +210,16 @@ def hesapla(kok: Dugum, seriler: dict[str, dict[str, tuple[float, bool]]],
                         yeni.add(g)
                 continue
             # Önceki haftanın fiyatı: gözlenen ya da (ürün eksikse) tahmin edilen fiyat
-            onceki_fiyat = {u: seriler[u][onceki][0] for u in g.urunler if onceki in seriler.get(u, {})}
+            onceki_fiyat = {u: seriler[u][onceki][0] for u in g.urunler
+                            if u not in oranli and onceki in seriler.get(u, {})}
             for u, (p, _) in g.tahmin.items():
                 onceki_fiyat.setdefault(u, p)
             g._onceki_fiyat, g._fiyatli = onceki_fiyat, set(fiyatli)
-            eslesen = [u for u in fiyatli if u in onceki_fiyat]
+            eslesen = [u for u in fiyatli if u in onceki_fiyat or t in oranli.get(u, {})]
             g.sayac[t] = (len(eslesen), sum(seriler[u][t][1] for u in eslesen))
             if eslesen:
                 toplam_w = sum(g.urunler[u] for u in eslesen)
-                ln = sum(g.urunler[u] * math.log(seriler[u][t][0] / onceki_fiyat[u])
+                ln = sum(g.urunler[u] * math.log(oranli[u][t] if u in oranli else seriler[u][t][0] / onceki_fiyat[u])
                          for u in eslesen) / toplam_w
                 g.deger[t], g.durum[t] = g.deger[onceki] * math.exp(ln), "hesaplandi"
                 kendi[g] = g.deger[t]
@@ -213,7 +249,7 @@ def hesapla(kok: Dugum, seriler: dict[str, dict[str, tuple[float, bool]]],
                 kendi[d] = d.deger[t]
             elif d is kok:
                 _yerine_koy(d, t, onceki, 1.0)
-                uyarilar.append(f"{t}: hiçbir grupta karşılaştırılabilir fiyat yok; genel endeks bir önceki haftadan taşındı")
+                uyarilar.append(f"{t}: hiçbir grupta karşılaştırılabilir fiyat yok; genel endeks bir önceki dönemden taşındı")
 
         # 3) Eksik ürünlerin fiyat tahmini: grubun bu haftaki değişimiyle yürütülür
         #    (grup kendi verisiyle hesaplanamadıysa yerine konan değişimiyle).
@@ -320,13 +356,15 @@ def degisim(yeni: float | None, eski: float | None) -> float | None:
 # ---------------------------------------------------------------------------
 # Veriden ağaç ve fiyat serisi kurma
 # ---------------------------------------------------------------------------
-def agac_kur(proje: Path, il: str | None = None) -> tuple[Dugum, dict[str, dict]]:
+def agac_kur(proje: Path, il: str | None = None, siklik: str | None = None) -> tuple[Dugum, dict[str, dict]]:
     """Katalog ve ayarlardan bir ilin hesap ağacını kurar (il: o ilin ürünleri + 'tum' ürünleri;
-    il=None: bütün ürünler tek ağaçta). Döndürür: (kök, {urun_id: katalog satırı})."""
+    il=None: bütün ürünler tek ağaçta; siklik: 'haftalik' / 'aylik' ise yalnız o sıklıktaki ürünler).
+    Döndürür: (kök, {urun_id: katalog satırı})."""
     from .agirliklar import urun_agirliklari
     from .katalog import aktif_mi, ayarlari_oku, ilde_mi, katalog_oku, urunleri_oku
     ayar = ayarlari_oku(proje)
-    urunler = {u["urun_id"]: u for u in urunleri_oku(proje, ayar) if aktif_mi(u) and ilde_mi(u, il)}
+    urunler = {u["urun_id"]: u for u in urunleri_oku(proje, ayar) if aktif_mi(u) and ilde_mi(u, il)
+               and (siklik is None or u["cekim_sikligi"] == siklik)}
     agirlik = urun_agirliklari(proje, il)
     gruplar = {g["grup"]: g for g in katalog_oku(proje / ayar["gruplar_dosyasi"])}
     anket_w = ayar["anket_kategorisi_agirliklari"]
@@ -355,19 +393,11 @@ def agac_kur(proje: Path, il: str | None = None) -> tuple[Dugum, dict[str, dict]
 
 
 def fiyat_serileri(proje: Path, urunler: dict[str, dict], fiyat_alani: str, test_dahil: bool,
-                   baz: str, tasima_acik: bool, tasima_siniri: int) -> tuple[dict, list[str]]:
+                   baz: str, tasima_acik: bool, tasima_siniri: int, satirlar: list | None = None) -> tuple[dict, list[str]]:
     """Veritabanından ürün başına haftalık birim fiyat serisi üretir.
     Döndürür: (seriler, haftalar)"""
-    from sqlalchemy import select
-    from . import veritabani as vt
-    from .katalog import ayarlari_oku
-    ayar = ayarlari_oku(proje)
-    g, c, k = vt.fiyat_gozlemleri, vt.sayfa_cekimleri, vt.calismalar
-    with vt.proje_motoru(proje, ayar).connect() as bag:
-        satirlar = bag.execute(
-            select(g, k.c.tur).join(c, g.c.cekim_id == c.c.cekim_id, isouter=True)
-            .join(k, c.c.calisma_id == k.c.calisma_id, isouter=True)
-            .where((g.c.gecersiz == 0) & (g.c.durum == "gecerli"))).mappings().all()
+    if satirlar is None:
+        satirlar = _gecerli_gozlemler(proje)
 
     # 1) Ürünün kendi sıklığında (hafta ya da ay) bir dönem = bir fiyat
     secilen: dict[str, dict[str, dict]] = defaultdict(dict)
@@ -425,6 +455,84 @@ def fiyat_serileri(proje: Path, urunler: dict[str, dict], fiyat_alani: str, test
     return seriler, haftalar
 
 
+def _gecerli_gozlemler(proje: Path) -> list:
+    from sqlalchemy import select
+    from . import veritabani as vt
+    from .katalog import ayarlari_oku
+    ayar = ayarlari_oku(proje)
+    g, c, k = vt.fiyat_gozlemleri, vt.sayfa_cekimleri, vt.calismalar
+    with vt.proje_motoru(proje, ayar).connect() as bag:
+        return bag.execute(
+            select(g, k.c.tur).join(c, g.c.cekim_id == c.c.cekim_id, isouter=True)
+            .join(k, c.c.calisma_id == k.c.calisma_id, isouter=True)
+            .where((g.c.gecersiz == 0) & (g.c.durum == "gecerli"))).mappings().all()
+
+
+def aylik_seriler(satirlar: list, urunler: dict[str, dict], fiyat_alani: str, test_dahil: bool, baz_ay: str,
+                  ay_ici: set[str], tasima_acik: bool = False, tasima_siniri: int = 3
+                  ) -> tuple[dict, dict, list[str]]:
+    """Aylık ürünlerin ay başına birim fiyat serisi (bkz. modül notu, madde 8).
+    ay_ici: ayın ilk ve son haftasında toplanan ürünler (bağ = son ÷ ilk; ayda iki ayrı haftada
+    gözlem yoksa o ay fiyatı yok sayılır). Döndürür: (seriler, oranlar, aylar)."""
+    kayitlar: dict[str, dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
+    for s in satirlar:
+        u = urunler.get(s["urun_id"])
+        if u is None or (s["tur"] == "test" and not test_dahil):
+            continue
+        fiyat = s[fiyat_alani] if s[fiyat_alani] is not None else s["normal_fiyat"]
+        miktar = s["miktar"] or u["birim_miktar"]
+        if fiyat is None or not miktar or float(fiyat) <= 0:
+            continue
+        tarih = date.fromisoformat(s["gozlem_tarihi"])
+        kayitlar[s["urun_id"]][f"{tarih.year}-{tarih.month:02d}"].append(
+            {"p": float(Decimal(str(fiyat)) / Decimal(str(miktar))), "baz": s["veri_kaynagi"] == "baz",
+             "sira": (s["gozlem_tarihi"], s["gozlem_id"]), "hafta": hafta_kodu(tarih)})
+
+    seriler: dict[str, dict[str, tuple[float, bool]]] = defaultdict(dict)
+    oranlar: dict[str, dict[str, float]] = defaultdict(dict)
+    son_ay = baz_ay
+    for uid, aylar in kayitlar.items():
+        for ay in sorted(aylar):
+            if ay < baz_ay:
+                continue
+            son_ay = max(son_ay, ay)
+            ks = aylar[ay]
+            if ay == baz_ay:      # baz ayında katalogdaki baz fiyat öncelikli, yoksa son gözlem
+                seriler[uid][ay] = (max(ks, key=lambda k: (k["baz"], k["sira"]))["p"], False)
+                continue
+            gercek = [k for k in ks if not k["baz"]] or ks
+            if uid not in ay_ici:
+                seriler[uid][ay] = (max(gercek, key=lambda k: k["sira"])["p"], False)
+                continue
+            # Ay içi: ilk ve son haftanın fiyatı (aynı haftada baz + elle giriş varsa elle giriş)
+            hafta_fiyati = {}
+            for k in sorted(ks, key=lambda k: (not k["baz"], k["sira"])):
+                hafta_fiyati[k["hafta"]] = k["p"]
+            haftalar_ = sorted(hafta_fiyati)
+            ilk, son = hafta_fiyati[haftalar_[0]], hafta_fiyati[haftalar_[-1]]
+            if not seriler[uid]:
+                # Ürünün ilk gözlemi başlangıç fiyatıdır: bir önceki aya yazılır (baz ayından önce değilse),
+                # böylece ilk ayın kendi içindeki değişimi de hesaba girer.
+                onceki_ay = _ay_ekle(ay, -1)
+                if onceki_ay >= baz_ay:
+                    seriler[uid][onceki_ay] = (ilk, False)
+            if len(haftalar_) > 1:
+                seriler[uid][ay], oranlar[uid][ay] = (son, False), son / ilk
+
+    aylar = ay_listesi(baz_ay, son_ay)
+    if tasima_acik:       # ay içi olmayan ürünlerde son fiyat en fazla N ay taşınır
+        for uid, seri in seriler.items():
+            if uid in ay_ici:
+                continue
+            son_fiyat, son_no = None, None
+            for no, ay in enumerate(aylar):
+                if ay in seri and not seri[ay][1]:
+                    son_fiyat, son_no = seri[ay][0], no
+                elif son_fiyat is not None and no - son_no <= tasima_siniri:
+                    seri[ay] = (son_fiyat, True)
+    return dict(seriler), dict(oranlar), aylar
+
+
 def _ay_farki(a: str, b: str) -> int:
     ya, ma = map(int, a.split("-"))
     yb, mb = map(int, b.split("-"))
@@ -445,23 +553,47 @@ def calistir(proje: Path, test_dahil: bool = False, fiyat_alani: str | None = No
     alan = fiyat_alani or e.get("endekste_kullanilan_fiyat", "raf_fiyati")
     tas = e.get("tasima") or {}
 
-    # Her ilin kendi ağacı (ürünü olmayan il hesaplanmaz)
+    tahmin_siniri = int(e.get("eksik_fiyat_tahmini_en_fazla_hafta", 3))
+    il_agirlik = {il: v["agirlik"] for il, v in iller(ayar).items()}
+    gozlemler = _gecerli_gozlemler(proje)
+    tum_urunler = {u["urun_id"]: u for u in urunleri_oku(proje, ayar) if aktif_mi(u)}
+
+    # --- Haftalık endeks: yalnız haftalık ürünler. Her ilin kendi ağacı (ürünü olmayan il hesaplanmaz)
     koklar: dict[str, Dugum] = {}
     for il in iller(ayar):
-        kok_il, _ = agac_kur(proje, il)
+        kok_il, _ = agac_kur(proje, il, "haftalik")
         if kok_il.cocuklar:
             koklar[il] = kok_il
-    urunler = {u["urun_id"]: u for u in urunleri_oku(proje, ayar) if aktif_mi(u)}
+    urunler = {uid: u for uid, u in tum_urunler.items() if u["cekim_sikligi"] != "aylik"}
     seriler, haftalar = fiyat_serileri(proje, urunler, alan, test_dahil, baz,
-                                       bool(tas.get("acik", True)), int(tas.get("en_fazla_ardisik_donem", 3)))
+                                       bool(tas.get("acik", True)), int(tas.get("en_fazla_ardisik_donem", 3)),
+                                       satirlar=gozlemler)
     uyarilar = []
     for il, kok_il in koklar.items():
         ilin = {u for d in kok_il.tum() for u in d.urunler}
         uyarilar += [f"{il_adi(ayar, il)}: {m}" for m in
-                     hesapla(kok_il, {u: s for u, s in seriler.items() if u in ilin}, haftalar, baz,
-                             int(e.get("eksik_fiyat_tahmini_en_fazla_hafta", 3)))]
-    birlesik = illeri_birlestir(koklar, {il: v["agirlik"] for il, v in iller(ayar).items()}, haftalar)
+                     hesapla(kok_il, {u: s for u, s in seriler.items() if u in ilin}, haftalar, baz, tahmin_siniri)]
+    birlesik = illeri_birlestir(koklar, il_agirlik, haftalar)
     surum = f"{YONTEM_SURUMU}|{alan}|test_dahil={int(test_dahil)}"
+
+    # --- Aylık endeks: aylık ürünler, dönem = ay
+    baz_ay = hafta_ayi(baz)
+    ay_ici_kat = set(e.get("ay_ici_kategoriler") or [])
+    a_urunler = {uid: u for uid, u in tum_urunler.items() if u["cekim_sikligi"] == "aylik"}
+    a_seriler, a_oranlar, aylar = aylik_seriler(
+        gozlemler, a_urunler, alan, test_dahil, baz_ay,
+        {uid for uid, u in a_urunler.items() if u["anket_kategorisi"] in ay_ici_kat},
+        bool(tas.get("acik", True)), int(tas.get("en_fazla_ardisik_donem", 3)))
+    a_koklar: dict[str, Dugum] = {}
+    for il in iller(ayar):
+        kok_il, _ = agac_kur(proje, il, "aylik")
+        if kok_il.cocuklar:
+            a_koklar[il] = kok_il
+            ilin = {u for d in kok_il.tum() for u in d.urunler}
+            uyarilar += [f"{il_adi(ayar, il)} (aylık): {m}" for m in
+                         hesapla(kok_il, {u: s for u, s in a_seriler.items() if u in ilin}, aylar, baz_ay,
+                                 tahmin_siniri, oranlar=a_oranlar)]
+    a_birlesik = illeri_birlestir(a_koklar, il_agirlik, aylar) if a_koklar else None
 
     # Satırlar: her il × düğüm × hafta ("tum" = tüm iller birlikte, en sonda)
     satirlar, aylik_satirlar = [], []
@@ -485,8 +617,24 @@ def calistir(proje: Path, test_dahil: bool = False, fiyat_alani: str | None = No
                                        "aylik_degisim_yuzde": _yuvarla(degisim(v, ort.get(_ay_ekle(ay, -1)))),
                                        "yillik_degisim_yuzde": _yuvarla(degisim(v, ort.get(_ay_ekle(ay, -12))))})
 
+    aylik_endeks = []
+    for il, kok_il in [*a_koklar.items(), *([(TUM_ILLER, a_birlesik)] if a_birlesik else [])]:
+        for d in kok_il.tum():
+            onceki = None
+            for ay in aylar:
+                v = d.deger.get(ay)
+                if v is not None:
+                    kullanilan, tasinan = d.sayac.get(ay, (None, None))
+                    aylik_endeks.append({"il": il, "seviye": d.seviye, "kod": d.kod, "ust": d.ust.kod if d.ust else "",
+                                         "donem": ay, "endeks": round(v, 4), "durum": d.durum.get(ay),
+                                         "aylik_degisim_yuzde": round(degisim(v, onceki), 2) if onceki else None,
+                                         "kullanilan_urun": kullanilan, "tasinan_urun": tasinan,
+                                         "tahmin_edilen_urun": d.tahmin_sayisi.get(ay) if d.seviye == "grup" else None})
+                onceki = v
+
     sonuc = {"haftalar": haftalar, "satirlar": satirlar, "aylik": aylik_satirlar, "uyarilar": uyarilar,
-             "koklar": koklar, "birlesik": birlesik, "surum": surum, "seriler": seriler, "urunler": urunler}
+             "koklar": koklar, "birlesik": birlesik, "surum": surum, "seriler": seriler, "urunler": urunler,
+             "aylar": aylar, "aylik_endeks": aylik_endeks, "aylik_koklar": a_koklar}
     if not kaydet:
         return sonuc
 
@@ -497,7 +645,8 @@ def calistir(proje: Path, test_dahil: bool = False, fiyat_alani: str | None = No
         # Toplu yazım: uzak veritabanında (Supabase) her satır ayrı gidiş-dönüş olmasın
         kayitlar = [dict(hesaplama_id=hid, il=s["il"], seviye=s["seviye"], kod=s["kod"], donem=s["donem"], endeks=s["endeks"],
                          gozlem_sayisi=s["kullanilan_urun"], tasinan_sayisi=s["tasinan_urun"],
-                         hesaplama_zamani=zaman, yontem_surumu=surum, durum=s["durum"]) for s in satirlar]
+                         hesaplama_zamani=zaman, yontem_surumu=surum, durum=s["durum"])
+                    for s in [*satirlar, *aylik_endeks]]   # aylık endeksin dönemi ay: "2026-12"
         for i in range(0, len(kayitlar), 1000):
             bag.execute(insert(vt.endeks_degerleri), kayitlar[i:i + 1000])
     rapor = proje / ayar["klasorler"]["raporlar"]
@@ -508,6 +657,7 @@ def calistir(proje: Path, test_dahil: bool = False, fiyat_alani: str | None = No
     ek = "_liste" if alan == "normal_fiyat" else ""
     _csv(rapor / f"endeks_{hid}{ek}_haftalik.csv", satirlar)
     _csv(rapor / f"endeks_{hid}{ek}_aylik.csv", aylik_satirlar)
+    _csv(rapor / f"endeks_{hid}{ek}_aylik_endeks.csv", aylik_endeks)
     _csv(rapor / f"endeks_{hid}{ek}_grup_ortalama_fiyat.csv",
          grup_ortalama_fiyatlari(proje, koklar, seriler, urunler, haftalar))
     sonuc["hesaplama_id"] = hid

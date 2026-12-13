@@ -92,13 +92,16 @@ def yayimlanan_hesaplama(motor) -> tuple[int | None, pd.DataFrame]:
 
 
 def aylik_tablo(df: pd.DataFrame) -> pd.DataFrame:
-    """Haftalık endeksten aylık ortalama endeks ve aylık / yıllık değişim (%)."""
+    """Ay başına endeks ve aylık / yıllık değişim (%).
+    Haftalık endeksin ay değeri AYIN SON HAFTASININ değeridir; böylece aylık değişim, ayın son haftasının
+    önceki ayın son haftasına göre toplam değişimidir (içinde bulunulan ayda: ay başından bu yana).
+    Aylık endeksin (dönemi '2026-12' biçiminde) değeri doğrudan kullanılır."""
     from enflasyon.endeks import hafta_ayi
     if df.empty:
         return pd.DataFrame()
     anahtar = ["il", "seviye", "kod"] if "il" in df else ["seviye", "kod"]
-    d = df.assign(ay=df["donem"].map(hafta_ayi))
-    ay = d.groupby([*anahtar, "ay"], as_index=False)["endeks"].mean()
+    d = df.assign(ay=df["donem"].map(lambda k: hafta_ayi(k) if "-W" in k else k)).sort_values("donem")
+    ay = d.groupby([*anahtar, "ay"], as_index=False)["endeks"].last()
     ay = ay.sort_values([*anahtar, "ay"])
     ay["aylik_degisim"] = ay.groupby(anahtar)["endeks"].pct_change() * 100
     onceki_yil = ay.assign(ay=ay["ay"].map(lambda a: f"{int(a[:4]) + 1}{a[4:]}"))[[*anahtar, "ay", "endeks"]]
@@ -107,23 +110,31 @@ def aylik_tablo(df: pd.DataFrame) -> pd.DataFrame:
     return ay.drop(columns="gecen_yil")
 
 
-# Kart ve bülten renkleri
-TEMA = {"kart": "#ffffff", "kenar": "#e8e6e0", "yazi": "#1d1c1a", "yazi2": "#6b6862",
-        "artis": "#b4461c", "azalis": "#2f7d32", "ayrac": "#f1f0ec"}
-# Her alanın tonu: (kart zemini, etiket, değer) ve grafik çizgisi
+# Her alanın tonu: kart (zemin, etiket, değer) aydınlık ve karanlık temada, ve grafik çizgisi
 TONLAR = {
-    "mavi":    {"kart": ("#e6f1fb", "#185fa5", "#0c447c"), "cizgi": "#2a78d6"},
-    "turkuaz": {"kart": ("#e1f5ee", "#0f6e56", "#085041"), "cizgi": "#1baf7a"},
-    "mercan":  {"kart": ("#faece7", "#993c1d", "#712b13"), "cizgi": "#eb6834"},
-    "amber":   {"kart": ("#faeeda", "#854f0b", "#633806"), "cizgi": "#eda100"},
+    "mavi":    {"kart": ("#e6f1fb", "#185fa5", "#0c447c"), "koyu": ("#13283f", "#8fbdf0", "#d3e6fb"), "cizgi": "#2a78d6"},
+    "turkuaz": {"kart": ("#e1f5ee", "#0f6e56", "#085041"), "koyu": ("#0f2e25", "#7fd3b4", "#c9f0e2"), "cizgi": "#1baf7a"},
+    "mercan":  {"kart": ("#faece7", "#993c1d", "#712b13"), "koyu": ("#3a1d14", "#f0a385", "#fbd9cb"), "cizgi": "#eb6834"},
+    "amber":   {"kart": ("#faeeda", "#854f0b", "#633806"), "koyu": ("#35270d", "#eebd6a", "#f9e2b8"), "cizgi": "#eda100"},
+    "mor":     {"kart": ("#eeeafb", "#5643b8", "#3b2d8a"), "koyu": ("#221d3d", "#ada2f0", "#ddd8fb"), "cizgi": "#6250d6"},
+    "pembe":   {"kart": ("#fbe9f1", "#a3386a", "#7a2550"), "koyu": ("#3a1a28", "#f0a3c4", "#fbd6e6"), "cizgi": "#e87ba4"},
+    "tas":     {"kart": ("#efeee9", "#5f5d57", "#2c2b28"), "koyu": ("#2a2a27", "#b5b3ac", "#ecebe7"), "cizgi": "#6b6862"},
 }
-# Okur ekranındaki alanlar (sıra = kartların ve grafikteki serilerin sabit sırası)
+# Okur ekranındaki alanlar (sıra = kartların ve grafikteki serilerin sabit sırası).
+# aylik=True: aylık endeksteki seri (veri ayda bir; değişimi aylık).
 ALANLAR = {
     "GENEL":              {"ad": "Genel endeks", "seviye": "genel", "ton": "mavi", "aylik": False},
     "kira":               {"ad": "Kira", "seviye": "alt_kategori", "ton": "turkuaz", "aylik": True},
     "disarida_yeme_icme": {"ad": "Dışarıda yeme-içme", "seviye": "alt_kategori", "ton": "mercan", "aylik": False},
     "market_gida":        {"ad": "Market alışverişi", "seviye": "alt_kategori", "ton": "amber", "aylik": False},
+    "saglik":             {"ad": "Sağlık ve temizlik", "seviye": "anket_kategorisi", "ton": "mor", "aylik": False},
 }
+# Genel bakıştaki aylık endeks kartları: (kod, seviye, ad, ton, not)
+AYLIK_KARTLAR = [
+    ("GENEL", "genel", "Aylık endeks", "tas", "Ayda bir fiyatı toplanan ürünler"),
+    ("barinma", "anket_kategorisi", "Barınma", "turkuaz", "Veriler aylık çekilir (kira)"),
+    ("kirtasiye", "anket_kategorisi", "Kırtasiye", "pembe", "Veriler aylık çekilir (ayın ilk ve son haftası)"),
+]
 
 
 def cizgi_rengi(ton: str) -> str:
@@ -131,25 +142,32 @@ def cizgi_rengi(ton: str) -> str:
 
 
 def stil() -> str:
-    """Kart, bülten ve liste biçimleri (sayfanın başında bir kez basılır)."""
-    t = TEMA
+    """Kart, bülten ve liste biçimleri (sayfanın başında bir kez basılır). Renkler taban.html'deki tema
+    değişkenlerinden; kart tonlarının karanlık tema karşılıkları da burada."""
+    tonlar = "".join(
+        f".ton-{ad}{{background:{t['kart'][0]};--e:{t['kart'][1]};--d:{t['kart'][2]}}}"
+        f"[data-tema=koyu] .ton-{ad}{{background:{t['koyu'][0]};--e:{t['koyu'][1]};--d:{t['koyu'][2]}}}\n"
+        for ad, t in TONLAR.items())
     return f"""<style>
+{tonlar}.em-kart .e,.em-kart .c,.em-kart .n2{{color:var(--e)}}.em-kart .d{{color:var(--d)}}
+.em-kart .n2{{font-size:.76rem;margin:.35rem 0 0;opacity:.85}}
 .em-izgara{{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:.25rem 0 1rem}}
 .em-kart{{border-radius:14px;padding:14px 16px}}
 .em-kart .e{{font-size:.82rem;margin:0}}
 .em-kart .d{{font-size:1.75rem;font-weight:600;line-height:1.15;margin:.15rem 0;font-variant-numeric:tabular-nums}}
 .em-kart .c{{font-size:.82rem;margin:0}}
-.em-bulten .em-ust{{font-size:.82rem;color:{t['yazi2']};margin:0}}
-.em-bulten .em-buyuk{{font-size:3.1rem;font-weight:600;line-height:1.05;margin:.25rem 0 .5rem;color:{t['yazi']};
+.em-bulten .em-ust{{font-size:.82rem;color:var(--yazi2);margin:0}}
+.em-bulten .em-buyuk{{font-size:3.1rem;font-weight:600;line-height:1.05;margin:.25rem 0 .5rem;color:var(--yazi);
   font-variant-numeric:tabular-nums;letter-spacing:-.01em}}
-.em-bulten .em-cumle{{font-size:1.02rem;line-height:1.6;color:{t['yazi']};margin:0}}
+.em-bulten .em-ay{{font-size:.95rem;color:var(--yazi2);margin:-.2rem 0 .6rem}}
+.em-bulten .em-cumle{{font-size:1.02rem;line-height:1.6;color:var(--yazi);margin:0}}
 .em-liste{{margin:.25rem 0 0}}
 .em-liste .s{{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:.55rem 0;
-  border-bottom:1px solid {t['ayrac']};font-size:.92rem;color:{t['yazi']}}}
+  border-bottom:1px solid var(--kenar);font-size:.92rem;color:var(--yazi)}}
 .em-liste .s:last-child{{border-bottom:none}}
 .em-liste .n{{display:inline-block;width:.6rem;height:.6rem;border-radius:50%;margin-right:.5rem}}
 .em-liste .v{{font-variant-numeric:tabular-nums;white-space:nowrap}}
-.em-artis{{color:{t['artis']}}}.em-azalis{{color:{t['azalis']}}}.em-sabit{{color:{t['yazi2']}}}
+.em-artis{{color:var(--artis)}}.em-azalis{{color:var(--azalis)}}.em-sabit{{color:var(--yazi2)}}
 </style>"""
 
 
@@ -166,14 +184,14 @@ def degisim_html(x: float | None, donem: str = "", ton: str | None = None) -> st
 
 
 def kart_html(etiket: str, deger: str, degisim: float | None, donem: str, ton: str,
-              alt_metin: str | None = None) -> str:
-    """Alanın tonunda kart. alt_metin verilirse değişim yerine o yazılır."""
-    zemin, etiket_r, deger_r = TONLAR[ton]["kart"]
-    alt_satir = alt_metin if alt_metin is not None else degisim_html(degisim, donem, ton)
-    return (f"<div class='em-kart' style='background:{zemin}'>"
-            f"<p class='e' style='color:{etiket_r}'>{etiket}</p>"
-            f"<p class='d' style='color:{deger_r}'>{deger}</p>"
-            f"<p class='c' style='color:{etiket_r}'>{alt_satir}</p></div>")
+              alt_metin: str | None = None, satirlar: list[str] | None = None, notu: str | None = None) -> str:
+    """Alanın tonunda kart. alt_metin verilirse değişim yerine o yazılır; satirlar verilirse
+    değişim satırları olarak onlar yazılır (ör. haftalık ve aylık değişim). notu: küçük açıklama."""
+    if satirlar is None:
+        satirlar = [alt_metin if alt_metin is not None else degisim_html(degisim, donem, ton)]
+    return (f"<div class='em-kart ton-{ton}'><p class='e'>{etiket}</p><p class='d'>{deger}</p>"
+            + "".join(f"<p class='c'>{x}</p>" for x in satirlar)
+            + (f"<p class='n2'>{notu}</p>" if notu else "") + "</div>")
 
 
 def kartlar_html(kartlar: list[str]) -> str:

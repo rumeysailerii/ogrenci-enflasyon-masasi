@@ -14,6 +14,9 @@
   <div class="mesaj bilgi">{{ il.secili_ad }} için {{ kategori_adi|lower }} kategorisinde henüz yayımlanmış bir değer yok; fiyatlar girilip endeks yayımlanınca burada görünür.</div>
 {% else %}
   <h2>{{ kategori_adi }} ve alt kategorileri</h2>
+  {% if aylik_kat %}<p class="not">Veriler aylık çekilir{% if ay_ici %} (ayın ilk ve son haftası); aylık değişim ay içi
+    değişimdir: ayın son haftasının fiyatı ÷ ilk haftasının fiyatı{% endif %}. Bu kategori haftalık endekse girmez,
+    aylık endekste hesaplanır.</p>{% endif %}
   <div class="grafik" data-spec="{{ kategori_grafik }}"></div>
 {% endif %}
 {% if veri_yok_altlar and not veri_yok %}
@@ -34,8 +37,9 @@
     </details>
   </form>
   {% if grup_grafik %}<div class="grafik" data-spec="{{ grup_grafik }}"></div>{% endif %}
-  <div class="tablo-kap" style="margin-top:1rem"><table>
-    <tr><th>alt kategori</th><th>grup</th><th>endeks</th><th>fiyatı izlenen ürün</th></tr>
+  <p class="not" style="margin-top:1rem">Tablo: {{ son_donem }}.</p>
+  <div class="tablo-kap"><table>
+    <tr><th>alt kategori</th><th>grup</th><th class="s">endeks</th><th class="s">fiyatı izlenen ürün</th></tr>
     {% for r in tablo %}<tr><td>{{ r.alt }}</td><td>{{ r.grup }}</td><td class="s">{{ r.endeks }}</td><td class="s">{{ r.izlenen }}</td></tr>{% endfor %}
   </table></div>
 {% endif %}

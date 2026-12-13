@@ -6,7 +6,9 @@ listeler ve nedenini Türkçe açıklar. İki işe yarar:
   1) Otomatik çekimde neyin ters gittiğini görmek (bulunamadı, engellendi, ...).
   2) Gönüllüler için "bu hafta elle girilecek fiyatlar" kontrol listesi.
 
-Aylık izlenen ürünler o AY içinde geçerli bir fiyatı varsa eksik sayılmaz.
+Aylık izlenen ürünler (kira …) yalnız AYIN İLK HAFTASINDA listelenir; o ay içinde geçerli bir
+fiyatı varsa eksik sayılmaz. "Ay içi" kategorilerin ürünleri (ayarlar → endeks.ay_ici_kategoriler;
+kırtasiye) yalnız ayın İLK ve SON haftasında, o haftanın fiyatı yoksa listelenir.
 """
 from __future__ import annotations
 
@@ -18,7 +20,7 @@ from pathlib import Path
 from sqlalchemy import select
 
 from . import veritabani as vt
-from .endeks import hafta_ayi, hafta_baslangici, hafta_kodu
+from .endeks import ayin_haftalari, hafta_ayi, hafta_baslangici, hafta_kodu
 from .katalog import aktif_mi, ayarlari_oku, ilde_mi, urun_ili, urunleri_oku
 
 NEDENLER = {
@@ -35,7 +37,11 @@ NEDENLER = {
 
 def _urunler_ve_gozlemler(proje: Path, test_dahil: bool, il: str | None) -> tuple[dict, list]:
     ayar = ayarlari_oku(proje)
-    urunler = {u["urun_id"]: u for u in urunleri_oku(proje, ayar) if aktif_mi(u) and ilde_mi(u, il)}
+    ay_ici = set((ayar.get("endeks") or {}).get("ay_ici_kategoriler") or [])
+    otomatik_magaza = set(ayar.get("otomatik_cekilen_magazalar") or [])
+    urunler = {u["urun_id"]: {**u, "_ay_ici": u["cekim_sikligi"] == "aylik" and u["anket_kategorisi"] in ay_ici,
+                              "_otomatik_magaza": u["marka_isletme"] in otomatik_magaza}
+               for u in urunleri_oku(proje, ayar) if aktif_mi(u) and ilde_mi(u, il)}
     g, c, k = vt.fiyat_gozlemleri, vt.sayfa_cekimleri, vt.calismalar
     with vt.proje_motoru(proje, ayar).connect() as bag:
         satirlar = bag.execute(
@@ -63,7 +69,19 @@ def izleniyor_mu(u: dict, hafta: str) -> bool:
 
 
 def manuel_mi(u: dict) -> bool:
+    """Elle girilen ürün mü? İnternetten çekilen marketler (ayarlar → otomatik_cekilen_magazalar) hayır."""
+    if u.get("_otomatik_magaza"):
+        return False
     return u["platform"] == "manuel" or (u.get("veri_girisi") or "") == "manuel"
+
+
+def listelenir_mi(u: dict, hafta: str) -> bool:
+    """Ürün o haftanın eksik veri listesine girer mi? Haftalık: her hafta. Aylık: ayın ilk haftası.
+    Ay içi (kırtasiye): ayın ilk ve son haftası."""
+    if u["cekim_sikligi"] != "aylik":
+        return True
+    haftalar = ayin_haftalari(hafta_ayi(hafta))
+    return hafta in (haftalar[0], haftalar[-1]) if u.get("_ay_ici") else hafta == haftalar[0]
 
 
 def _rapor(urunler: dict, satirlar: list, hafta: str) -> list[dict]:
@@ -74,12 +92,13 @@ def _rapor(urunler: dict, satirlar: list, hafta: str) -> list[dict]:
         t = date.fromisoformat(s["gozlem_tarihi"])
         if s["durum"] == "gecerli" and s["veri_kaynagi"] != "baz" and hafta_kodu(t) <= hafta:  # geçmiş hafta seçilince sonraki fiyatlar sayılmaz
             son_gecerli[s["urun_id"]] = max(son_gecerli.get(s["urun_id"], ""), s["gozlem_tarihi"])
-        aylik = urunler[s["urun_id"]]["cekim_sikligi"] == "aylik"
+        u = urunler[s["urun_id"]]
+        aylik = u["cekim_sikligi"] == "aylik" and not u.get("_ay_ici")      # ay içi ürün: o haftanın fiyatı aranır
         if (aylik and f"{t.year}-{t.month:02d}" == ay) or (not aylik and hafta_kodu(t) == hafta):
             bu_donem.setdefault(s["urun_id"], []).append(s)
 
     rapor = []
-    urunler = {uid: u for uid, u in urunler.items() if izleniyor_mu(u, hafta)}
+    urunler = {uid: u for uid, u in urunler.items() if izleniyor_mu(u, hafta) and listelenir_mi(u, hafta)}
     for uid, u in sorted(urunler.items(), key=lambda x: (urun_ili(x[1]), x[1]["anket_kategorisi"], x[1]["grup"], x[0])):
         gozlemler = [s for s in bu_donem.get(uid, []) if s["veri_kaynagi"] != "baz"]
         if any(s["durum"] == "gecerli" for s in gozlemler):
@@ -98,7 +117,7 @@ def _rapor(urunler: dict, satirlar: list, hafta: str) -> list[dict]:
         if sonuncu:
             hafta_once = (hafta_baslangici(hafta) - hafta_baslangici(hafta_kodu(date.fromisoformat(sonuncu)))).days // 7
         rapor.append({
-            "donem": ay if u["cekim_sikligi"] == "aylik" else hafta,
+            "donem": ay if u["cekim_sikligi"] == "aylik" and not u.get("_ay_ici") else hafta,
             "il": urun_ili(u), "urun_id": uid, "anket_kategorisi": u["anket_kategorisi"], "grup": u["grup"],
             "isletme_magaza": u["marka_isletme"], "urun": u["urun"], "platform": u["platform"],
             "veri_girisi": "manuel" if manuel else "otomatik", "durum": durum, "neden": neden,

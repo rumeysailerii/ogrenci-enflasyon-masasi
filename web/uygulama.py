@@ -533,6 +533,7 @@ def _yayim_sayfasi(request: Request, **ek) -> HTMLResponse:
         gecmis = [dict(r) for r in bag.execute(
             select(e_.c.hesaplama_id, func.min(e_.c.hesaplama_zamani).label("zaman"), e_.c.yontem_surumu,
                    func.max(e_.c.donem).label("son_hafta"))
+            .where(e_.c.donem.like("%-W%"))            # aylık endeksin dönemi ay ('2026-12'); burada hafta
             .group_by(e_.c.hesaplama_id, e_.c.yontem_surumu).order_by(e_.c.hesaplama_id.desc()).limit(20)).mappings()]
     for g in gecmis:
         g["zaman"] = str(g["zaman"])[:16].replace("T", " ")
