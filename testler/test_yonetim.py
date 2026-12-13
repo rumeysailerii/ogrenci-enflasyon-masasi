@@ -334,3 +334,20 @@ def test_elle_onerilen_muadil_onay_bekleyenlerde(proje):
     assert gid in {r["gozlem_id"] for r in y.onay_bekleyenler(proje)}
     y.eslesmeleri_onayla(proje, [gid])
     assert next(x for x in _gozlemler(proje, ONAY_URUNU) if x["gozlem_id"] == gid)["durum"] == "gecerli"
+
+
+def test_buyuk_degisimli_elle_giris_onaylanabilir_ve_katalogu_degistirmez(proje):
+    """Elle girilen fiyat büyük değişim yüzünden 'kontrol_edilmeli' olunca bulunan adı boştur;
+    yine de onaylanabilir (katalogdaki ad kullanılır) ve onay kataloğu değiştirmez."""
+    from sqlalchemy import update
+    gid = _bekleyen_gozlem_ekle(proje, bulunan=None)
+    with vt.proje_motoru(proje, ayarlari_oku(proje)).begin() as bag:
+        bag.execute(update(vt.fiyat_gozlemleri).where(vt.fiyat_gozlemleri.c.gozlem_id == gid).values(veri_kaynagi="manuel"))
+    once = _katalogdaki_menu_adi(proje)
+    r = next(r for r in y.onay_bekleyenler(proje) if r["gozlem_id"] == gid)
+    assert r["onaylanabilir"] and r["bulunan_ad"] == r["aranan"]
+    y.eslesmeleri_onayla(proje, [gid], "Ayşe")
+    assert next(x for x in _gozlemler(proje, ONAY_URUNU) if x["gozlem_id"] == gid)["durum"] == "gecerli"
+    assert _katalogdaki_menu_adi(proje) == once
+    with vt.proje_motoru(proje, ayarlari_oku(proje)).connect() as bag:
+        assert bag.execute(select(vt.eslesme_onaylari)).first() is None     # kataloğa işlenecek onay yok

@@ -551,15 +551,19 @@ def onay_bekleyenler(proje: Path) -> list[dict]:
                 except (OSError, ValueError):
                     kod = None
             onceki = vt.son_gecerli_gozlem(bag, s["urun_id"])
+            aranan = k.get("menu_adi") or s["menu_adi"] or k.get("urun")
+            # Elle girilen fiyatta menü eşleşmesi yoktur: ürünün kendisi girilmiştir. Bulunan ad yoksa
+            # katalogdaki ad kullanılır; böylece onay kataloğu değiştirmez, yalnız fiyatı geçerli yapar.
+            bulunan = s["bulunan_ad"] or (aranan if s["veri_kaynagi"] == "manuel" else None)
             sonuc.append({"gozlem_id": s["gozlem_id"], "urun_id": s["urun_id"], "il": urun_ili(k),
                           "isletme": k.get("marka_isletme"), "urun": k.get("urun"),
-                          "aranan": k.get("menu_adi") or s["menu_adi"] or k.get("urun"),
-                          "bulunan_ad": s["bulunan_ad"], "bolum": s["bulunan_bolum"], "site_urun_kodu": kod,
+                          "aranan": aranan,
+                          "bulunan_ad": bulunan, "katalog_adi_kullanildi": bulunan != s["bulunan_ad"], "bolum": s["bulunan_bolum"], "site_urun_kodu": kod,
                           "odenen": s["raf_fiyati"], "liste": s["normal_fiyat"],
                           "onceki": onceki["raf_fiyati"] if onceki else None,
                           "skor": s["eslesme_skoru"], "neden": (s["notlar"] or "").strip(),
                           "ham_dosya": s["ham_dosya"], "tarih": s["gozlem_tarihi"],
-                          "onaylanabilir": bool(s["bulunan_ad"]) and s["raf_fiyati"] is not None})
+                          "onaylanabilir": bool(bulunan) and s["raf_fiyati"] is not None})
     return sorted(sonuc, key=lambda r: (r["il"], r["isletme"] or "", r["urun"] or ""))
 
 
@@ -587,9 +591,10 @@ def eslesmeleri_onayla(proje: Path, gozlem_idler: list[int], onaylayan: str = ""
             bag.execute(update(g).where((g.c.gozlem_id == r["gozlem_id"]) & (g.c.durum == "kontrol_edilmeli"))
                         .values(durum="gecerli", notlar=((r["neden"] + " ") if r["neden"] else "")
                                 + f"[eşleşme onaylandı: {kisi}, {zaman[:10]}]"))
-            bag.execute(insert(o).values(urun_id=r["urun_id"], gozlem_id=r["gozlem_id"], bulunan_ad=r["bulunan_ad"],
-                                         site_urun_kodu=r["site_urun_kodu"], onaylayan=kisi, zaman=zaman,
-                                         kataloga_islendi=0))
+            if not r.get("katalog_adi_kullanildi"):     # elle girişte katalogda değişecek ad yok
+                bag.execute(insert(o).values(urun_id=r["urun_id"], gozlem_id=r["gozlem_id"], bulunan_ad=r["bulunan_ad"],
+                                             site_urun_kodu=r["site_urun_kodu"], onaylayan=kisi, zaman=zaman,
+                                             kataloga_islendi=0))
             mesajlar.append(f"{r['isletme']} – {r['urun']}: “{r['bulunan_ad']}” onaylandı ({r['odenen']} TL endekse girer)")
     mesajlar += bekleyen_onaylari_kataloga_isle(proje)
     return mesajlar
