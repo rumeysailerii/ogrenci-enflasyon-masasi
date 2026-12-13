@@ -88,7 +88,8 @@ def test_eksik_veri_raporu(proje):
     rapor = {r["urun_id"]: r for r in eksik_veri_raporu(proje)}
     assert "burger_king__benim_ikilim" not in rapor
     assert rapor["burger_king__super_ekonomik_menu"]["neden"] == "Sitede/menüde bulunamadı"
-    assert rapor["bim__filiz_spagetti_500_g"]["neden"] == "Manuel giriş bekleniyor"
+    # BİM otomatik çekilen zincirlerden (ayarlar: otomatik_cekilen_magazalar): elle giriş beklemez
+    assert rapor["bim__filiz_spagetti_500_g"]["neden"] == "Bu dönem çekilmedi (çekim çalışmadı ya da atlandı)"
     assert rapor["mcdonalds__citir_tavuk_burger_menu"]["durum"] == "gozlem_yok"
 
 

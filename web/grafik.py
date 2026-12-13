@@ -46,6 +46,28 @@ def tr_sayi(x: float | None, basamak: int = 2, isaret: bool = False) -> str:
     return s.replace(",", "§").replace(".", ",").replace("§", ".")
 
 
+BAZ_ETIKETI = "Baz dönemden beri (%)"
+
+
+def baz_yuzde(endeks: float | None) -> float | None:
+    """Endeks (baz = 100) -> baz dönemden beri % değişim. Hesap 100 tabanında kalır; yalnız gösterim."""
+    return None if endeks is None or pd.isna(endeks) else float(endeks) - 100.0
+
+
+def baz_metni(endeks: float | None) -> str:
+    """103,2 -> '+%3,20'; 98,9 -> '−%1,10'; 100 -> '%0,00'."""
+    x = baz_yuzde(endeks)
+    if x is None:
+        return "—"
+    isaret = "+" if x > 0.005 else "−" if x < -0.005 else ""
+    return f"{isaret}%{tr_sayi(abs(x))}"
+
+
+def _baz_cizgisi() -> alt.Chart:
+    """Grafikte 0 (baz dönem) çizgisi."""
+    return alt.Chart(pd.DataFrame({"y": [0.0]})).mark_rule(color="#a3a19a", strokeWidth=1, strokeDash=[2, 3]).encode(y="y:Q")
+
+
 def cizgi(df: pd.DataFrame, seri_sutunu: str | None, y_baslik: str, renkler: dict | None = None,
           yukseklik: int = 320, x_baslik: str = "Hafta", sira: list | None = None) -> alt.Chart:
     """Tek eksenli çizgi grafiği; üzerine gelince haftayı ve değerleri gösterir.
@@ -64,7 +86,7 @@ def cizgi(df: pd.DataFrame, seri_sutunu: str | None, y_baslik: str, renkler: dic
     nokta = taban.mark_point(filled=True, size=70).encode(tooltip=ipucu)
     dikey = (alt.Chart(df).mark_rule(color="#8a8a85", strokeWidth=1).encode(x=x)
              .transform_filter(yakin).add_params(yakin))
-    return (cizgi_ + nokta + dikey).properties(height=yukseklik)
+    return (cizgi_ + nokta + dikey + _baz_cizgisi()).properties(height=yukseklik)
 
 
 def yayimlanan_hesaplama(motor) -> tuple[int | None, pd.DataFrame]:
@@ -151,6 +173,7 @@ def stil() -> str:
     return f"""<style>
 {tonlar}.em-kart .e,.em-kart .c,.em-kart .n2{{color:var(--e)}}.em-kart .d{{color:var(--d)}}
 .em-kart .n2{{font-size:.76rem;margin:.35rem 0 0;opacity:.85}}
+.em-kart .bz{{font-size:.76rem;margin:-.1rem 0 .35rem;color:var(--e);opacity:.85}}
 .em-izgara{{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:.25rem 0 1rem}}
 .em-kart{{border-radius:14px;padding:14px 16px}}
 .em-kart .e{{font-size:.82rem;margin:0}}
@@ -184,13 +207,19 @@ def degisim_html(x: float | None, donem: str = "", ton: str | None = None) -> st
 
 
 def kart_html(etiket: str, deger: str, degisim: float | None, donem: str, ton: str,
-              alt_metin: str | None = None, satirlar: list[str] | None = None, notu: str | None = None) -> str:
+              alt_metin: str | None = None, satirlar: list[str] | None = None, notu: str | None = None,
+              endeks: float | None = None) -> str:
     """Alanın tonunda kart. alt_metin verilirse değişim yerine o yazılır; satirlar verilirse
-    değişim satırları olarak onlar yazılır (ör. haftalık ve aylık değişim). notu: küçük açıklama."""
+    değişim satırları olarak onlar yazılır (ör. haftalık ve aylık değişim). notu: küçük açıklama.
+    endeks verilirse büyük sayı 'baz dönemden beri %' olur, endeks değeri altta küçük yazılır."""
     if satirlar is None:
         satirlar = [alt_metin if alt_metin is not None else degisim_html(degisim, donem, ton)]
-    return (f"<div class='em-kart ton-{ton}'><p class='e'>{etiket}</p><p class='d'>{deger}</p>"
+    baz = ""
+    if endeks is not None:
+        deger, baz = baz_metni(endeks), "<p class='bz'>baz dönemden beri</p>"
+    return (f"<div class='em-kart ton-{ton}'><p class='e'>{etiket}</p><p class='d'>{deger}</p>{baz}"
             + "".join(f"<p class='c'>{x}</p>" for x in satirlar)
+            + (f"<p class='n2'>endeks {tr_sayi(endeks)}</p>" if endeks is not None else "")
             + (f"<p class='n2'>{notu}</p>" if notu else "") + "</div>")
 
 
@@ -208,7 +237,7 @@ def liste_html(satirlar: list[tuple]) -> str:
     return "<div class='em-liste'>" + "".join(parca) + "</div>"
 
 
-def alan_grafigi(df: pd.DataFrame, renk: str, y_baslik: str | None = "Endeks (baz = 100)", x_baslik: str = "Hafta",
+def alan_grafigi(df: pd.DataFrame, renk: str, y_baslik: str | None = BAZ_ETIKETI, x_baslik: str = "Hafta",
                  karsilastirma: pd.DataFrame | None = None, karsilastirma_adi: str = "",
                  yukseklik: int = 260, sira: list | None = None) -> alt.Chart:
     """Tek serilik dolgulu çizgi (son değer etiketli). İsteğe bağlı gri karşılaştırma çizgisi.
@@ -218,11 +247,11 @@ def alan_grafigi(df: pd.DataFrame, renk: str, y_baslik: str | None = "Endeks (ba
               sort=sira if sira else "ascending")
     tum = pd.concat([df["deger"], karsilastirma["deger"]]) if karsilastirma is not None and not karsilastirma.empty \
         else df["deger"]
-    alt_s, ust_s = float(tum.min()), float(tum.max())
+    alt_s, ust_s = min(float(tum.min()), 0.0), max(float(tum.max()), 0.0)   # 0 (baz) hep görünür
     pay = max((ust_s - alt_s) * 0.15, 1.5)
     y = alt.Y("deger:Q", title=y_baslik, scale=alt.Scale(domain=[alt_s - pay, ust_s + pay], nice=False),
               axis=alt.Axis(format=",.1f", tickCount=4))
-    ipucu = [alt.Tooltip("donem:O", title=x_baslik), alt.Tooltip("deger:Q", title="Endeks", format=",.2f")]
+    ipucu = [alt.Tooltip("donem:O", title=x_baslik), alt.Tooltip("deger:Q", title="Baz dönemden beri %", format="+,.2f")]
     taban = alt.Chart(df).encode(x=x, y=y)
     # Dolgu eksenin alt sınırında biter (0'a inip eksenin altına taşmasın)
     dolgu = taban.mark_area(line=False, clip=True, color=alt.Gradient(
@@ -234,13 +263,13 @@ def alan_grafigi(df: pd.DataFrame, renk: str, y_baslik: str | None = "Endeks (ba
     son = (df.assign(_s=df["donem"].map({d: i for i, d in enumerate(sira)})).sort_values("_s").drop(columns="_s")
            if sira else df.sort_values("donem")).tail(1)
     son_nokta = alt.Chart(son).mark_point(color=renk, filled=True, size=70).encode(x=x, y=y)
-    son_yazi = alt.Chart(son.assign(etiket=son["deger"].map(tr_sayi))).mark_text(
+    son_yazi = alt.Chart(son.assign(etiket=son["deger"].map(lambda v: baz_metni(v + 100)))).mark_text(
         align="right", dx=-8, dy=-12, fontSize=13, fontWeight=600, color=renk).encode(x=x, y=y, text="etiket:N")
-    katman = [dolgu, cizgi_, nokta, son_nokta, son_yazi]
+    katman = [dolgu, _baz_cizgisi(), cizgi_, nokta, son_nokta, son_yazi]
     if karsilastirma is not None and not karsilastirma.empty:
         katman.insert(0, alt.Chart(karsilastirma).mark_line(color="#a3a19a", strokeWidth=1.5, strokeDash=[4, 3])
                       .encode(x=x, y=y, tooltip=[alt.Tooltip("donem:O", title=x_baslik),
-                                                 alt.Tooltip("deger:Q", title=karsilastirma_adi, format=",.2f")]))
+                                                 alt.Tooltip("deger:Q", title=karsilastirma_adi + " (%)", format="+,.2f")]))
     return alt.layer(*katman).properties(height=yukseklik)
 
 

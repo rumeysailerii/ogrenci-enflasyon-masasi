@@ -39,8 +39,8 @@
   {% if grup_grafik %}<div class="grafik" data-spec="{{ grup_grafik }}"></div>{% endif %}
   <p class="not" style="margin-top:1rem">Tablo: {{ son_donem }}.</p>
   <div class="tablo-kap"><table>
-    <tr><th>alt kategori</th><th>grup</th><th class="s">endeks</th><th class="s">fiyatı izlenen ürün</th></tr>
-    {% for r in tablo %}<tr><td>{{ r.alt }}</td><td>{{ r.grup }}</td><td class="s">{{ r.endeks }}</td><td class="s">{{ r.izlenen }}</td></tr>{% endfor %}
+    <tr><th>alt kategori</th><th>grup</th><th class="s">baz dönemden beri</th><th class="s">endeks</th><th class="s">fiyatı izlenen ürün</th></tr>
+    {% for r in tablo %}<tr><td>{{ r.alt }}</td><td>{{ r.grup }}</td><td class="s">{{ r.baz }}</td><td class="s">{{ r.endeks }}</td><td class="s">{{ r.izlenen }}</td></tr>{% endfor %}
   </table></div>
 {% endif %}
 {% endblock %}
