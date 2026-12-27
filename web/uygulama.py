@@ -34,7 +34,8 @@ app = FastAPI(title="Öğrenci Enflasyon Masası", docs_url=None, redoc_url=None
 sablon = Jinja2Templates(directory=str(Path(__file__).parent / "sablonlar"))
 
 OKUR_MENU = [("/", "📈", "Genel bakış"), ("/barinma", "🏠", "Barınma"), ("/kirtasiye", "✏️", "Kırtasiye"),
-             ("/saglik", "🩺", "Sağlık"), ("/yemek", "🍽️", "Yemek"), ("/aylik", "🗓️", "Aylık değişim"),
+             ("/saglik", "🩺", "Sağlık"), ("/yemek", "🍽️", "Yemek"), ("/aylik-enflasyon", "📊", "Aylık enflasyon"),
+             ("/aylik", "🗓️", "Aylık değişim"),
              ("/indir", "⬇️", "Veriyi indir"), ("/yontem", "📐", "Yöntem")]
 YONETICI_MENU = [("/yonetici/kilavuz", "📘", "Kullanma kılavuzu"), ("/yonetici", "🛠️", "Panel"), ("/yonetici/fiyat", "✍️", "Fiyat girişi"),
                  ("/yonetici/urunler", "📦", "Ürünler"), ("/yonetici/eksik", "🧩", "Eksik veri"),
@@ -111,6 +112,11 @@ def sayfa_kategori(request: Request, il: str | None = None):
     """Kenar menüsündeki kategori sayfaları: kategori ve alt kategorileri, grupları."""
     return _okur_sayfasi(request, "kategoriler.html", okur.kategoriler, il, request.url.path.strip("/"),
                          request.query_params.getlist("g"))
+
+
+@app.get("/aylik-enflasyon", response_class=HTMLResponse)
+def sayfa_aylik_enflasyon(request: Request, il: str | None = None):
+    return _okur_sayfasi(request, "aylik_enflasyon.html", okur.aylik_enflasyon, il)
 
 
 @app.get("/aylik", response_class=HTMLResponse)

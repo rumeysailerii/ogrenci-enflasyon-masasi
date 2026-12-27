@@ -1,0 +1,31 @@
+{% extends "taban.html" %}
+{% from "_parcalar.html" import il_secici, bulten_kutusu %}
+{% block baslik %}Aylık enflasyon · Öğrenci Enflasyon Masası{% endblock %}
+{% block icerik %}
+<h1>Aylık enflasyon</h1>
+<p>Yemek, barınma, sağlık ve kırtasiye fiyatlarının tek rakamda birleşen aylık değişimi.</p>
+<p class="kunye">{{ kunye }}</p>
+{{ il_secici(il, "/aylik-enflasyon") }}
+{% if not bulten %}
+  <div class="mesaj bilgi">{{ il.secili_ad }} için henüz hesaplanabilen bir ay yok; önceki ayla karşılaştırılabilen ilk veriler yayımlanınca burada görünür.</div>
+{% else %}
+  {% if gecici %}<div class="mesaj uyari"><b>Geçici rakam.</b> {{ gecici|join(" ") }} Eksikler tamamlanınca bu rakam değişir.</div>{% endif %}
+  {{ bulten_kutusu(bulten) }}
+  <h2>{{ ay }}: rakam nereden geliyor?</h2>
+  <div class="tablo-kap"><table>
+    <tr><th>kategori</th><th class="s">sepetteki payı</th><th class="s">bu ay</th><th class="s">katkısı (puan)</th><th>veri</th></tr>
+    {% for r in kategoriler %}<tr><td>{{ r.ad }}</td><td class="s">%{{ r.pay }}</td><td class="s">{{ r.degisim }}</td><td class="s">{{ r.katki }}</td><td>{{ r.veri }}</td></tr>{% endfor %}
+    <tr><td><b>Toplam</b></td><td class="s">%100</td><td class="s"><b>{{ toplam }}</b></td><td class="s"><b>{{ toplam_puan }}</b></td><td>ölçülen pay: %{{ kapsama }}</td></tr>
+  </table></div>
+  <p class="not">Katkıların toplamı aylık değişimi verir. Bu ay verisi olmayan kategori, ortalama kadar değişmiş sayılır.
+    {% if olculmeyen %}Henüz ölçülmeyen ve sepete girmeyenler: {{ olculmeyen|join(", ") }}.{% endif %}</p>
+  {% if iller_liste %}<h2>İllere göre: {{ ay }}</h2>{{ iller_liste|safe }}{% endif %}
+  <h2>Bütün aylar</h2>
+  <div class="tablo-kap"><table>
+    <tr><th>ay</th><th class="s">aylık %</th><th class="s">yıllık %</th><th class="s">endeks</th><th class="s">ölçülen pay</th></tr>
+    {% for r in aylar %}<tr><td>{{ r.ay }}</td><td class="s">{{ r.aylik }}</td><td class="s">{{ r.yillik }}</td><td class="s">{{ r.endeks }}</td><td class="s">%{{ r.kapsama }}</td></tr>{% endfor %}
+  </table></div>
+  <p class="not">Her hafta izlenen fiyatlarda (yemek, sağlık) ayın son haftası önceki ayın son haftasıyla karşılaştırılır; kirada iki ayın
+    fiyatı, kırtasiyede ayın ilk ve son haftası karşılaştırılır. TÜİK ise ay içindeki fiyatların ortalamasını kullanır; iki rakam bu yüzden de farklı çıkabilir.</p>
+{% endif %}
+{% endblock %}

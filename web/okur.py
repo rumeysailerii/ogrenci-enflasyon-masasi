@@ -458,6 +458,83 @@ def aylik(il: str | None) -> dict:
     return sonuc
 
 
+def _aylik_enflasyon_serileri() -> tuple[dict[str, list], dict[str, float], str]:
+    """Yayımlanan değerlerden her il ve 'tüm iller' için birleşik aylık seri. Döndürür: (seriler, paylar, son hafta)."""
+    from enflasyon.aylik_enflasyon import ay_degerleri, il_hesapla, illeri_birlestir
+    ayar = ayarlari_oku(PROJE)
+    paylar = {k: float(v) for k, v in ayar["anket_kategorisi_agirliklari"].items()}
+    _, h = yayimlanan()
+    m = yayimlanan_aylik()
+    baz_ay, son_hafta = okur_hafta_ayi((ayar.get("endeks") or {}).get("baz_donem", "2026-W48")), max(h["donem"])
+
+    def degerler(df, il):
+        sonuc: dict[str, dict] = {}
+        if not df.empty:
+            for r in df[(df["il"] == il) & (df["seviye"] == "anket_kategorisi")].itertuples():
+                sonuc.setdefault(r.kod, {})[r.donem] = (float(r.endeks), r.durum != "yerine_konan")
+        return sonuc
+    seriler = {}
+    for il in iller(ayar):
+        hd, md = degerler(h, il), degerler(m, il)
+        seriler[il] = il_hesapla({k: ay_degerleri(hd.get(k, {}), md.get(k, {}), baz_ay) for k in paylar},
+                                 paylar, baz_ay, okur_hafta_ayi(son_hafta))
+    seriler[TUM_ILLER] = illeri_birlestir(seriler, {k: v["agirlik"] for k, v in iller(ayar).items()}, paylar)
+    return seriler, paylar, son_hafta
+
+
+def aylik_enflasyon(il: str | None) -> dict:
+    """Aylık enflasyon sayfası: haftalık ve aylık endeksin birleştiği tek aylık rakam."""
+    from enflasyon.endeks import ayin_haftalari
+    hid, tum_df = yayimlanan()
+    s = il_secimi(tum_df, il)
+    sonuc = {"kunye": kunye(hid, tum_df), "il": s, "stil": stil()}
+    seriler, paylar, son_hafta = _aylik_enflasyon_serileri()
+    aylar = seriler.get(s["secili"]) or []
+    if not aylar or aylar[-1].degisim is None:
+        return sonuc
+    a, ay = aylar[-1], ay_adi(aylar[-1].ay)
+    yuzde = lambda x: "—" if x is None else tr_sayi(x, isaret=True)
+    satirlar, eksik = [], []
+    olculen = [k for k, v in sorted(paylar.items(), key=lambda x: -x[1]) if v > 0]
+    il_kodlari = [i for i in iller(ayarlari_oku(PROJE)) if seriler.get(i)]
+    for k in olculen:
+        c, veri = a.kategoriler.get(k), "var"
+        if c is None:
+            veri = "bekleniyor"
+            eksik.append(ad(k).lower())
+        elif len(c.get("iller", il_kodlari)) < len(il_kodlari):
+            var = ", ".join(il_etiketi(i, 0) for i in c["iller"])
+            veri = f"yalnız {var}"
+            eksik.append(f"{ad(k).lower()} (yalnız {var} var)")
+        satirlar.append({"ad": ad(k), "pay": tr_sayi(paylar[k] * 100, 1), "veri": veri,
+                         "degisim": yuzde((c["yeni"] / c["eski"] - 1) * 100 if c else None),
+                         "katki": yuzde(c["katki"] if c else None)})
+    gecici = []
+    if son_hafta != ayin_haftalari(a.ay)[-1]:
+        gecici.append(f"Ayın son haftası henüz yayımlanmadı (son veri: {hafta_tarihi(son_hafta)}).")
+    if eksik:
+        gecici.append(f"Eksik veri: {', '.join(eksik)}.")
+    endeksler = {x.ay: x.endeks for x in aylar}
+    en_cok = max(a.kategoriler, key=lambda k: abs(a.kategoriler[k]["katki"]))
+    g = pd.DataFrame([{"donem": x.ay, "deger": x.endeks - 100} for x in aylar])
+    sonuc.update({
+        "ay": ay, "gecici": gecici, "kategoriler": satirlar, "toplam": yuzde(a.degisim), "toplam_puan": yuzde(a.degisim),
+        "kapsama": tr_sayi(a.kapsama * 100, 0), "olculmeyen": [ad(k).lower() for k, v in paylar.items() if v <= 0],
+        "bulten": {"ust": f"{ay} · önceki aya göre", "buyuk": buyuk_degisim(a.degisim), "ay": "",
+                   "cumle": f"En büyük etki: <b>{ad(en_cok)}</b> ({yuzde(a.kategoriler[en_cok]['katki'])} puan). "
+                            f"Kasım 2026'dan beri toplam {baz_metni(a.endeks)}.",
+                   "grafik": grafik(_alan(g, cizgi_rengi("mavi"), y_baslik=None, x_baslik="Ay", yukseklik=230))},
+        "aylar": [{"ay": ay_adi(x.ay), "aylik": yuzde(x.degisim), "endeks": tr_sayi(x.endeks),
+                   "yillik": yuzde((x.endeks / endeksler[y] - 1) * 100 if (y := f"{int(x.ay[:4]) - 1}{x.ay[4:]}") in endeksler else None),
+                   "kapsama": tr_sayi(x.kapsama * 100, 0)} for x in reversed(aylar)]})
+    if s["secili"] == TUM_ILLER:
+        sonuc["iller_liste"] = liste_html([
+            (f"<span class='n' style='background:{il_rengi(i)}'></span>{il_etiketi(i, 0)}",
+             f"<span class='em-sabit'>ölçülen pay %{tr_sayi(seriler[i][-1].kapsama * 100, 0)}</span>", seriler[i][-1].degisim, "bu ay", None)
+            for i in il_kodlari])
+    return sonuc
+
+
 def indir_csv(tur: str) -> tuple[str, bytes]:
     hid, df = yayimlanan()
     if tur == "haftalik":

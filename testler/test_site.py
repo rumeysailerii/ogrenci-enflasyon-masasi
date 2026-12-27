@@ -67,7 +67,7 @@ def _giris(c):
 
 # --- Herkese açık sayfalar -------------------------------------------------------
 @pytest.mark.parametrize("yol", ["/", "/?il=ankara", "/kira", "/disarida", "/market", "/market?il=izmir", "/kategoriler",
-                                 "/barinma", "/kirtasiye", "/saglik", "/yemek", "/yemek?il=ankara", "/aylik", "/yontem", "/indir", "/indir/haftalik.csv"])
+                                 "/barinma", "/kirtasiye", "/saglik", "/yemek", "/yemek?il=ankara", "/aylik", "/aylik-enflasyon", "/aylik-enflasyon?il=ankara", "/yontem", "/indir", "/indir/haftalik.csv"])
 def test_okur_sayfalari_acilir(site, yol):
     r = site.get(yol)
     assert r.status_code == 200 and "Traceback" not in r.text
@@ -86,6 +86,17 @@ def test_genel_bakis_il_secici_ve_okunur_tarih(site):
 def test_aylik_tabloda_ay_adi(site):
     t = site.get("/aylik").text
     assert "Aralık 2026" in t and "Kasım 2026" in t
+
+
+def test_aylik_enflasyon_haftalik_ve_aylik_birlesir(site):
+    """Yemek +%2 (haftalık), barınma ve kırtasiye +%1,5 (aylık): tek rakam, paylarla."""
+    w = ayarlari_oku(PROJE)["anket_kategorisi_agirliklari"]
+    p = w["yemek"] + w["barinma"] + w["kirtasiye"]
+    beklenen = (w["yemek"] * 2 + (w["barinma"] + w["kirtasiye"]) * 1.5) / p
+    t = site.get("/aylik-enflasyon?il=istanbul").text
+    assert f"▲ %{beklenen:.2f}".replace(".", ",") in t and "Aralık 2026" in t
+    assert "Geçici rakam" in t and "Eksik veri: sağlık." in t       # sağlık verisi yok, ay bitmedi
+    assert "hesaplanabilen bir ay yok" in site.get("/aylik-enflasyon?il=ankara").text
 
 
 # --- Yönetici girişi -----------------------------------------------------------

@@ -158,6 +158,13 @@ birleşir:
 
 > I_üst(t) = Σ w_c · I_c(t) ÷ Σ w_c
 
+**Kategori payları (2026-12-27, anket sonuçları gelene kadar geçici):** yemek
+%47,5 (yarısı dışarıda yeme içme, yarısı market), barınma %43,4, sağlık ve temizlik
+%4,1, kırtasiye %5. Ulaşım ve sosyal yaşam ölçülmediği için %0'dır; eski payları
+(%15 ve %10) yemek, barınma ve sağlığa kendi oranlarıyla dağıtılmıştır. Haftalık
+genel endekse yemek ile sağlık ve temizlik, aylık endekse barınma ve kırtasiye ile
+ayda bir toplanan yemek ürünleri girer.
+
 Anket kategorisi ağırlıkları öğrenci harcama anketinden gelir; alt kategori ve
 grup ağırlıkları `config/ayarlar.yaml` ve `config/gruplar.csv` dosyalarındadır
 (yönetim ekranından düzenlenebilir). Ağırlıklar bir yıl sabit tutulur;
@@ -232,7 +239,25 @@ endeksine girer.
 - İl ayrımından önceki hesaplamalar (`v1`) yalnızca İstanbul verisiyle yapıldığı için
   veritabanında `istanbul` olarak işaretlenir.
 
-### 6.8 Yan seri ve kayıt
+### 6.8 Birleşik aylık enflasyon
+
+*2026-12-27. Kod: `enflasyon/aylik_enflasyon.py`; sitede "Aylık enflasyon" sekmesi.*
+
+Haftalık endeks (yemek, sağlık) ile aylık endeks (kira, kırtasiye) tek aylık rakamda birleşir:
+
+> aylık değişim = Σ w_k · I_k(bu ay) ÷ Σ w_k · I_k(önceki ay) − 1
+
+- w_k kategori payıdır (bölüm 6.4). Her hafta izlenen kategoride ay değeri ayın **son
+  haftasıdır**; ayda bir izlenende o ayın endeksidir. Yemekte ayda bir toplanan kafe
+  ürünleri bu rakama girmez.
+- Ölçümü ayın ilk haftasında başlayan seri (Ankara ve İzmir, 30 Kasım 2026) o ilk haftayla
+  karşılaştırılır.
+- Bu ay kendi verisi olmayan kategori ortalama kadar değişmiş sayılır; verisi gelince gerçek
+  düzeyine döner. Verisi olan kategorilerin toplam payı **kapsama** olarak yayımlanır.
+  Kapsama %100 değilse ya da ayın son haftası yayımlanmadıysa rakam **geçicidir**.
+- TÜİK ay içindeki fiyatların ortalamasını karşılaştırır; iki rakam bu yüzden de farklı çıkabilir.
+
+### 6.9 Yan seri ve kayıt
 
 Aynı endeks **liste (üstü çizili) fiyatlarla** da hesaplanır
 (`python -m enflasyon endeks --liste-fiyati`). İki seri arasındaki fark,

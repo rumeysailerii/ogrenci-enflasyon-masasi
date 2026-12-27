@@ -59,13 +59,15 @@ iller:
 #    dağıtılır. 2026-12-02: "Sağlık" kaldırıldı, yerine "Kırtasiye" geldi.
 #    2026-12-03: "Sağlık" geri açıldı (kişisel bakım: şampuan, diş macunu, ped); payı
 #    barınmanın eski kişisel bakım payından (0.35 x 0.08 ≈ 0.03) alındı.
+#    2026-12-27: ulaşım (0.15) ve sosyal yaşam (0.10) ölçülmediği için 0 yapıldı; payları
+#    yemek, barınma ve sağlığa eski oranlarıyla (35 : 32 : 3) dağıtıldı. Kırtasiye değişmedi.
 anket_kategorisi_agirliklari:
-  yemek: 0.35
-  barinma: 0.32
-  saglik: 0.03
-  ulasim: 0.15
+  yemek: 0.475
+  barinma: 0.434
+  saglik: 0.041
+  ulasim: 0.0
   kirtasiye: 0.05
-  sosyal_yasam: 0.10
+  sosyal_yasam: 0.0
 
 # 2) Alt kategoriler: Bir anket kategorisinin içindeki pay. Her anket
 #    kategorisi içinde toplamı 1 olmalı. (YER TUTUCU)

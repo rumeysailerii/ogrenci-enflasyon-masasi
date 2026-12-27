@@ -3,7 +3,8 @@
 {% block icerik %}
 <h1>Yöntem</h1>
 <p><b>Ne ölçüyoruz?</b> Bir üniversite öğrencisinin düzenli harcadığı ürün ve hizmetlerin fiyatlarındaki değişimi:
-  yemek (restoran, kafe, market), barınma (kira), ulaşım, sosyal yaşam ve kişisel bakım.</p>
+  dışarıda yeme içme, market, barınma (kira), sağlık ve temizlik, kırtasiye. Ulaşım ve sosyal yaşam şu an
+  ölçülmüyor ve endekse girmiyor.</p>
 <p><b>Hangi fiyat?</b> Öğrencinin <b>ödediği</b> fiyat. Herkese açık indirimler dahildir; kupon, üyelik kartı,
   “sepette X TL indirim” gibi koşullu indirimler dahil değildir. Fiyatlar birim fiyata çevrilir (TL/kg, TL/L, TL/adet,
   TL/porsiyon, kirada TL/m²); paket küçülürse bu da fiyat artışı olarak görünür.</p>
@@ -30,6 +31,8 @@
   endeks 103,20 ise “+%3,20”. Endeks değerinin kendisi kartların altında ve tablolarda, CSV indirmelerinde yer alır.</p>
 <p><b>Aylık ve yıllık değişim:</b> Haftalık endeksin aylık değişimi, ayın son haftasının önceki ayın son haftasına göre
   toplam değişimidir (içinde bulunulan ayda: ay başından bu yana). Yıllık değişim geçen yılın aynı ayına göredir.</p>
+<p><b>Aylık enflasyon:</b> Her hafta ve ayda bir izlenen bütün kategorileri harcama paylarıyla tek rakamda birleştirir.
+  Bu ay verisi gelmeyen kategori ortalama kadar değişmiş sayılır, sayfada eksik olarak yazılır ve rakam “geçici” kalır.</p>
 <p><b>İller:</b> Endeks <b>İstanbul, Ankara ve İzmir</b> için ayrı ayrı hesaplanır. Her ilin endeksi o ildeki restoranların,
   marketlerin ve kampüs çevresi kiraların fiyatlarıyla hesaplanır; her ilde aynı fiyatla satılan ürünler (ör. dijital
   abonelikler) her ilin endeksine girer. <b>Tüm iller</b> serisi, illerin endekslerinin sabit il ağırlıklarıyla
