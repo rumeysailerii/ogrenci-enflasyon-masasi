@@ -85,6 +85,10 @@ Migros, CarrefourSA; her satır %100). Bir ürünün grup içindeki ağırlığ�
 
 > **ürün ağırlığı = marketin gruptaki payı ÷ o marketteki izlenen ürün sayısı**
 
+Her haftanın hesabında yalnız önceki haftadan fiyatı olan (gözlenen ya da tahmin
+edilen) ürünler sayılır. Yeni eklenen ürün ilk haftasında marketin payından yer
+kaplamaz; böylece ürün eklemek endeksi değiştirmez (2026-12-27, yöntem sürümü v4).
+
 Tabloda yer almayan yeni market grupları tablodaki ortalama satırını
 ("(varsayılan)") kullanır. Ağırlıklar bir yıl sabit tutulur; yenilendiğinde
 endeks o noktada zincirlenir.
@@ -129,8 +133,8 @@ haftalık fiyat değişimleri **ağırlıklı geometrik ortalama** ile birleşti
 > I(t) = I(t−1) × bağ(t)
 
 Yalnızca **hem önceki hem bu hafta fiyatı olan** ürünler kullanılır. wᵢ ürünün
-grup içindeki ağırlığıdır; market gruplarında "marketin payı ÷ o marketteki
-ürün sayısı"dır (bölüm 5).
+grup içindeki ağırlığıdır; market gruplarında "marketin payı ÷ o markette
+önceki haftadan fiyatı olan ürün sayısı"dır (bölüm 5).
 
 **Neden Jevons?** Avrupa (HICP) ve TÜİK de en alt düzeyde geometrik ortalama
 kullanır. Fiyat düzeyleri farklı ürünleri (ör. 28 TL'lik Migros makarnası ile

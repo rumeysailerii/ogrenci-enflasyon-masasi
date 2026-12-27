@@ -187,3 +187,23 @@ def test_sifir_fiyat_eksik_sayilir():
     assert g["G"].deger["2026-W49"] == pytest.approx(110)
     assert g["G"].deger["2026-W50"] == pytest.approx(110)
     assert any("eksik sayıldı" in u for u in uyarilar)
+
+
+def test_yeni_urun_magaza_payini_kucultmez():
+    """Bir markete ürün eklemek o haftanın endeksini değiştirmez: pay yalnız eski ürünlere bölünür."""
+    # BİM %50 (fiyat yarıya iniyor), A101 %50 (sabit) -> her iki durumda da 100 * 0.5 ** 0.5 = 70.71
+    fiyat = {"bim1": seri([10, 5]), "a1": seri([10, 10]), "a2": seri([None, 7]), "a3": seri([None, 9])}
+    for a101 in (["a1"], ["a1", "a2", "a3"]):
+        kok, g = agac({"Ped": (1, {"bim1": 0.5, **{u: 0.5 / len(a101) for u in a101}})})
+        g["Ped"].paylar.update({"bim1": ("bim", 0.5), **{u: ("a101", 0.5) for u in a101}})
+        hesapla(kok, fiyat, H[:2], H[0])
+        assert g["Ped"].deger["2026-W49"] == pytest.approx(100 * 0.5 ** 0.5)
+
+
+def test_eklenen_urun_sonraki_hafta_paya_katilir():
+    """Yeni ürün ikinci haftasından itibaren mağazanın payını eski ürünlerle bölüşür."""
+    kok, g = agac({"Ped": (1, {"bim1": 0.5, "a1": 0.25, "a2": 0.25})})
+    g["Ped"].paylar.update({"bim1": ("bim", 0.5), "a1": ("a101", 0.5), "a2": ("a101", 0.5)})
+    hesapla(kok, {"bim1": seri([10, 10, 10]), "a1": seri([10, 10, 10]), "a2": seri([None, 8, 16])}, H[:3], H[0])
+    assert g["Ped"].deger["2026-W49"] == pytest.approx(100)
+    assert g["Ped"].deger["2026-W50"] == pytest.approx(100 * 2 ** 0.25)

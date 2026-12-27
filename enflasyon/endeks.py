@@ -17,7 +17,8 @@ Dönem:       ISO hafta (ör. 2026-W48). Baz dönem = ayarlar.yaml → endeks.ba
 3) Grup endeksi — zincirleme, ağırlıklı JEVONS:
        bağ(t) = exp( Σ wᵢ · ln(pᵢ,t / pᵢ,t-1) / Σ wᵢ )   [yalnız t-1 ve t'de fiyatı olan ürünler]
        I(t)   = I(t-1) · bağ(t)
-   wᵢ: grup içi ürün ağırlığı (market gruplarında mağaza payı ÷ o mağazadaki ürün sayısı).
+   wᵢ: grup içi ürün ağırlığı (market gruplarında mağaza payı ÷ o mağazada t-1 fiyatı
+   olan ürün sayısı; o hafta eklenen ürün paydan yer kaplamaz).
    Ürün listesi sabitken bu, baz dönemle doğrudan karşılaştırmayla aynı sonucu verir.
 
 4) Üst düzeyler — sabit ağırlıklı LASPEYRES (ağırlıklı aritmetik ortalama):
@@ -58,13 +59,14 @@ from __future__ import annotations
 import csv
 import json
 import math
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-YONTEM_SURUMU = "v3"        # v2: il bazında hesap + "tüm iller" serisi; v3: haftalık ve aylık endeks ayrı
+YONTEM_SURUMU = "v4"        # v2: il bazında hesap + "tüm iller" serisi; v3: haftalık ve aylık endeks ayrı
+                            # v4: mağaza payı yalnız önceki dönemden fiyatı olan ürünlere bölünür
 
 
 # ---------------------------------------------------------------------------
@@ -132,6 +134,7 @@ class Dugum:
     agirlik: float = 1.0             # üst düğüm içindeki ağırlık
     cocuklar: list["Dugum"] = field(default_factory=list)
     urunler: dict[str, float] = field(default_factory=dict)   # yalnız grupta: {urun_id: ağırlık}
+    paylar: dict[str, tuple[str, float]] = field(default_factory=dict)  # market grubunda: {urun_id: (mağaza, mağazanın payı)}
     deger: dict[str, float] = field(default_factory=dict)     # hafta -> endeks
     durum: dict[str, str] = field(default_factory=dict)       # hafta -> baz|hesaplandi|yerine_konan|yeni
     sayac: dict[str, tuple[int, int]] = field(default_factory=dict)  # hafta -> (kullanılan ürün, taşınan)
@@ -160,6 +163,16 @@ def _yerine_koy(d: Dugum, t: str, onceki: str, bag: float) -> None:
     for c in d.cocuklar:
         if c.baslangic is not None and c.baslangic != t and t not in c.deger:
             _yerine_koy(c, t, onceki, bag)
+
+
+def _bag_agirliklari(g: Dugum, eslesen: list[str], eski: set[str]) -> dict[str, float]:
+    """Bir haftanın bağında ürün ağırlıkları. Market gruplarında mağazanın payı yalnız önceki
+    haftadan fiyatı (gözlenen ya da tahmin edilen) olan ürünlerine bölünür: o hafta eklenen ürünün
+    bağı henüz yoktur, paydan yer kaplarsa mağazanın payı yapay olarak küçülür."""
+    if not g.paylar:
+        return {u: g.urunler[u] for u in eslesen}
+    sayi = Counter(m for u, (m, _) in g.paylar.items() if u in eski)
+    return {u: g.paylar[u][1] / sayi[g.paylar[u][0]] for u in eslesen}
 
 
 def hesapla(kok: Dugum, seriler: dict[str, dict[str, tuple[float, bool]]],
@@ -218,8 +231,9 @@ def hesapla(kok: Dugum, seriler: dict[str, dict[str, tuple[float, bool]]],
             eslesen = [u for u in fiyatli if u in onceki_fiyat or t in oranli.get(u, {})]
             g.sayac[t] = (len(eslesen), sum(seriler[u][t][1] for u in eslesen))
             if eslesen:
-                toplam_w = sum(g.urunler[u] for u in eslesen)
-                ln = sum(g.urunler[u] * math.log(oranli[u][t] if u in oranli else seriler[u][t][0] / onceki_fiyat[u])
+                w = _bag_agirliklari(g, eslesen, {*onceki_fiyat, *(u for u in g.urunler if t in oranli.get(u, {}))})
+                toplam_w = sum(w.values())
+                ln = sum(w[u] * math.log(oranli[u][t] if u in oranli else seriler[u][t][0] / onceki_fiyat[u])
                          for u in eslesen) / toplam_w
                 g.deger[t], g.durum[t] = g.deger[onceki] * math.exp(ln), "hesaplandi"
                 kendi[g] = g.deger[t]
@@ -361,8 +375,11 @@ def agac_kur(proje: Path, il: str | None = None, siklik: str | None = None) -> t
     il=None: bütün ürünler tek ağaçta; siklik: 'haftalik' / 'aylik' ise yalnız o sıklıktaki ürünler).
     Döndürür: (kök, {urun_id: katalog satırı})."""
     from .agirliklar import urun_agirliklari
-    from .katalog import aktif_mi, ayarlari_oku, ilde_mi, katalog_oku, urunleri_oku
+    from .katalog import (VARSAYILAN_GRUP, aktif_mi, ayarlari_oku, ilde_mi, katalog_oku, magaza_tablosu_oku,
+                          market_gruplari_bul, urunleri_oku)
     ayar = ayarlari_oku(proje)
+    tablo, _ = magaza_tablosu_oku(proje, ayar)
+    market = market_gruplari_bul([u for u in urunleri_oku(proje, ayar) if aktif_mi(u)], tablo)
     urunler = {u["urun_id"]: u for u in urunleri_oku(proje, ayar) if aktif_mi(u) and ilde_mi(u, il)
                and (siklik is None or u["cekim_sikligi"] == siklik)}
     agirlik = urun_agirliklari(proje, il)
@@ -389,6 +406,9 @@ def agac_kur(proje: Path, il: str | None = None, siklik: str | None = None) -> t
         if u["grup"] not in grup_d:
             grup_d[u["grup"]] = alt_d[(kat, alt)].ekle(Dugum(u["grup"], "grup", float(g["agirlik"])))
         grup_d[u["grup"]].urunler[uid] = w
+        if u["grup"] in market:
+            pay = (tablo.get(u["grup"]) or tablo.get(VARSAYILAN_GRUP) or {}).get(u.get("magaza"), 0)
+            grup_d[u["grup"]].paylar[uid] = (u.get("magaza"), float(pay))
     return kok, urunler
 
 
