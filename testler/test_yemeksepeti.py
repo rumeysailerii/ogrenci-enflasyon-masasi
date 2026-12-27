@@ -153,9 +153,12 @@ def test_sayfa_gruplama(katalog):
     # Aktif sayfa sayısı: ilk katalogda 38; 2026-11-23'te İstanbul dışındaki 3 TGO
     # şubesi pasif yapılıp yerine 2 İstanbul şubesi eklendi -> 37 (yalnız İstanbul şubeleri;
     # Ankara/İzmir şubeleri 2026-12-01'den itibaren aynı dosyaya eklendi)
+    # Yerine ürün eklenince yeni satır yeme_icme_manuel.csv'ye yazılır (2026-12-27: Pasaport,
+    # Simit Sarayı); sayfa otomatik çekilmeye devam ettiği için iki dosya birlikte sayılır.
     from enflasyon.katalog import aktif_mi
     kimlikler = {kaynak_kimligi(u) for u in katalog.values()
-                 if u["_dosya"].endswith("/yeme_icme.csv") and aktif_mi(u) and (u.get("il") or "istanbul") == "istanbul"}
+                 if u["_dosya"].endswith(("/yeme_icme.csv", "/yeme_icme_manuel.csv")) and u["platform"] != "manuel"
+                 and aktif_mi(u) and (u.get("il") or "istanbul") == "istanbul"}
     assert len(kimlikler) == 37
 
 
