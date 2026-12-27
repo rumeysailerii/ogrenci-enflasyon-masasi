@@ -519,6 +519,19 @@ def kategori_agirliklarini_kaydet(proje: Path, anket: dict, alt: dict) -> None:
 # ---------------------------------------------------------------------------
 # 4) ONAY BEKLEYEN EŞLEŞMELER
 # ---------------------------------------------------------------------------
+def _ham_dosyadaki_kod(proje: Path, ham_dosya: str | None, ad: str | None, bolum: str | None) -> str | None:
+    """Ham çekim dosyasında bu ad ve bölümdeki ürünün site kodu; dosya yoksa (internetteki kopya) None."""
+    ham = proje / ham_dosya if ham_dosya else None
+    if not (ham and ad and ham.exists()):
+        return None
+    try:
+        veri = json.loads(ham.read_text(encoding="utf-8"))
+        return next((o.get("site_urun_kodu") for o in veri.get("ogeler", [])
+                     if o["ad"] == ad and o.get("bolum") == bolum), None)
+    except (OSError, ValueError):
+        return None
+
+
 def onay_bekleyenler(proje: Path) -> list[dict]:
     """Aktif ürünlerden EN SON gözlemi 'kontrol_edilmeli' olanlar: otomatik çekimde eşleşmesi belirsiz
     kalanlar ve tarayıcıdan okunurken önerilen muadiller (veri_kaynagi 'manuel'). Fiyatı bulunan satırlar
@@ -541,15 +554,7 @@ def onay_bekleyenler(proje: Path) -> list[dict]:
             k = katalog.get(s["urun_id"])
             if k is None:
                 continue
-            kod = None
-            ham = proje / s["ham_dosya"] if s["ham_dosya"] else None
-            if ham and s["bulunan_ad"] and ham.exists():
-                try:
-                    veri = json.loads(ham.read_text(encoding="utf-8"))
-                    kod = next((o.get("site_urun_kodu") for o in veri.get("ogeler", [])
-                                if o["ad"] == s["bulunan_ad"] and o.get("bolum") == s["bulunan_bolum"]), None)
-                except (OSError, ValueError):
-                    kod = None
+            kod = _ham_dosyadaki_kod(proje, s["ham_dosya"], s["bulunan_ad"], s["bulunan_bolum"])
             onceki = vt.son_gecerli_gozlem(bag, s["urun_id"])
             aranan = k.get("menu_adi") or s["menu_adi"] or k.get("urun")
             # Elle girilen fiyatta menü eşleşmesi yoktur: ürünün kendisi girilmiştir. Bulunan ad yoksa
@@ -605,7 +610,7 @@ def bekleyen_onaylari_kataloga_isle(proje: Path) -> list[str]:
     Veritabanındaki (sitede eklenmiş) ürünler her yerde, katalog dosyasındaki ürünler yalnız
     bilgisayarda işlenir; internetteki kopyada bunlar bekler (haftalık çekim başında işlenir)."""
     from .katalog import onbellek_temizle
-    from .onay import kataloga_isle
+    from .onay import islenecek_kod, kataloga_isle
     ayar = ayarlari_oku(proje)
     o, k = vt.eslesme_onaylari, vt.katalog_ekleri
     mesajlar, bulut = [], bulut_modu(proje)
@@ -613,13 +618,22 @@ def bekleyen_onaylari_kataloga_isle(proje: Path) -> list[str]:
         bekleyen = bag.execute(select(o).where(o.c.kataloga_islendi == 0).order_by(o.c.onay_id)).mappings().all()
         if not bekleyen:
             return []
-        son = {r["urun_id"]: r for r in bekleyen}   # aynı ürün birden çok kez onaylandıysa sonuncusu
+        son = {r["urun_id"]: dict(r) for r in bekleyen}   # aynı ürün birden çok kez onaylandıysa sonuncusu
+        # İnternetten verilen onayda ürün kodu boştur (orada ham çekim dosyası yok); buradaki dosyadan bul.
+        g, c = vt.fiyat_gozlemleri, vt.sayfa_cekimleri
+        kodsuz = {r["gozlem_id"]: r for r in son.values() if not r["site_urun_kodu"] and r["gozlem_id"]}
+        for h in bag.execute(select(g.c.gozlem_id, g.c.bulunan_bolum, c.c.ham_dosya)
+                             .join(c, g.c.cekim_id == c.c.cekim_id)
+                             .where(g.c.gozlem_id.in_(list(kodsuz)))).mappings():
+            r = kodsuz[h["gozlem_id"]]
+            r["site_urun_kodu"] = _ham_dosyadaki_kod(proje, h["ham_dosya"], r["bulunan_ad"], h["bulunan_bolum"])
         islenen_urunler = set()
         db_satirlari = {r["urun_id"]: r for r in bag.execute(select(k).where(k.c.urun_id.in_(list(son)))).mappings()}
         for uid, r in son.items():
             if uid in db_satirlari:
                 s = json.loads(db_satirlari[uid]["satir"])
-                s["menu_adi"], s["site_urun_kodu"] = r["bulunan_ad"], r["site_urun_kodu"] or ""
+                s["site_urun_kodu"] = islenecek_kod(s, r["bulunan_ad"], r["site_urun_kodu"])
+                s["menu_adi"] = r["bulunan_ad"]
                 bag.execute(update(k).where(k.c.urun_id == uid)
                             .values(satir=json.dumps(s, ensure_ascii=False), guncellenme_zamani=vt.simdi()))
                 islenen_urunler.add(uid)

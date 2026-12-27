@@ -73,6 +73,15 @@ def onayla(proje: Path, onay_dosyasi: Path) -> list[str]:
     return kataloga_isle(proje, onaylar)
 
 
+def islenecek_kod(satir: dict, yeni_ad: str, yeni_kod: str | None) -> str:
+    """Onayda kataloğa yazılacak site ürün kodu. Yeni kod bilinmiyorsa (internetteki kopyada ham çekim
+    dosyası yoktur) ve menü adı aynı kaldıysa eski kod korunur; ad değiştiyse eski kod başka bir
+    ürünü gösterebileceği için boşaltılır."""
+    if yeni_kod:
+        return yeni_kod
+    return (satir.get("site_urun_kodu") or "") if (satir.get("menu_adi") or "") == yeni_ad else ""
+
+
 def kataloga_isle(proje: Path, onaylar: dict[str, dict]) -> list[str]:
     """{urun_id: {"onerilen_menu_adi": ..., "site_urun_kodu": ...}} sözlüğündeki
     onayları katalog dosyalarına yazar (komut satırı ve yönetim ekranı ortak kullanır)."""
@@ -95,8 +104,8 @@ def kataloga_isle(proje: Path, onaylar: dict[str, dict]) -> list[str]:
             if not o:
                 continue
             eski = s.get("menu_adi")
+            s["site_urun_kodu"] = islenecek_kod(s, o["onerilen_menu_adi"], o["site_urun_kodu"])
             s["menu_adi"] = o["onerilen_menu_adi"]
-            s["site_urun_kodu"] = o["site_urun_kodu"]
             degisiklikler.append(f"{s['urun_id']}: menu_adi '{eski}' -> '{s['menu_adi']}', "
                                  f"site_urun_kodu={s['site_urun_kodu']}")
         # utf-8-sig: Excel'in Türkçe karakterleri doğru göstermesi için dosya başı işareti (BOM) korunur

@@ -318,6 +318,68 @@ def test_onay_internette_dosyaya_dokunmaz_bilgisayarda_islenir(proje, monkeypatc
         assert bag.execute(select(vt.eslesme_onaylari.c.kataloga_islendi)).scalars().all() == [1]
 
 
+def _katalog_kodu_yaz(proje, kod, urun_id=ONAY_URUNU):
+    import csv
+    for yol in (proje / "config/katalog").glob("*.csv"):
+        with yol.open(encoding="utf-8-sig", newline="") as f:
+            okuyucu = csv.DictReader(f)
+            alanlar, satirlar = list(okuyucu.fieldnames), list(okuyucu)
+        if not any(s["urun_id"] == urun_id for s in satirlar):
+            continue
+        for s in satirlar:
+            if s["urun_id"] == urun_id:
+                s["site_urun_kodu"] = kod
+        with yol.open("w", encoding="utf-8-sig", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=alanlar + [a for a in ["site_urun_kodu"] if a not in alanlar],
+                               lineterminator="\n")
+            w.writeheader()
+            w.writerows(satirlar)
+
+
+def _katalogdaki_kod(proje, urun_id=ONAY_URUNU):
+    from enflasyon.katalog import onbellek_temizle
+    onbellek_temizle()
+    return next(u.get("site_urun_kodu") or "" for u in urunleri_oku(proje, ayarlari_oku(proje))
+                if u["urun_id"] == urun_id)
+
+
+@pytest.mark.parametrize("ad_ayni, beklenen", [(True, "ESKI-1"), (False, "")])
+def test_onayda_kod_bilinmiyorsa_ad_ayniysa_eski_kod_korunur(proje, monkeypatch, ad_ayni, beklenen):
+    _katalog_kodu_yaz(proje, "ESKI-1")
+    assert _katalogdaki_kod(proje) == "ESKI-1"
+    ad = _katalogdaki_menu_adi(proje) if ad_ayni else "Bambaşka Bir Kahve"
+    gid = _bekleyen_gozlem_ekle(proje, bulunan=ad)
+    monkeypatch.setenv(y.BULUT_DEGISKENI, "1")
+    y.eslesmeleri_onayla(proje, [gid])
+    monkeypatch.delenv(y.BULUT_DEGISKENI)
+    y.bekleyen_onaylari_kataloga_isle(proje)
+    assert _katalogdaki_menu_adi(proje) == ad and _katalogdaki_kod(proje) == beklenen
+
+
+def test_internetten_onayin_kodu_bilgisayarda_ham_dosyadan_bulunur(proje, monkeypatch):
+    import json
+    from sqlalchemy import insert, update
+    _katalog_kodu_yaz(proje, "ESKI-1")
+    gid = _bekleyen_gozlem_ekle(proje)
+    ham = "veri/ham/test_onay.json"
+    with vt.proje_motoru(proje, ayarlari_oku(proje)).begin() as bag:
+        c = vt.sayfa_cekimleri
+        zorunlu = {k.name: (0 if k.type.python_type is int else "x") for k in c.columns
+                   if not k.nullable and not k.primary_key and k.default is None}
+        cid = bag.execute(insert(c).values(**{**zorunlu, "ham_dosya": ham})).inserted_primary_key[0]
+        bag.execute(update(vt.fiyat_gozlemleri).where(vt.fiyat_gozlemleri.c.gozlem_id == gid)
+                    .values(cekim_id=cid, bulunan_bolum="Kahveler"))
+    monkeypatch.setenv(y.BULUT_DEGISKENI, "1")
+    y.eslesmeleri_onayla(proje, [gid])                  # internette ham dosya yok -> kod boş kaydedilir
+    monkeypatch.delenv(y.BULUT_DEGISKENI)
+    (proje / ham).parent.mkdir(parents=True, exist_ok=True)
+    (proje / ham).write_text(json.dumps({"ogeler": [
+        {"ad": "Freshly Brewed Coffee - Coffee of The Week", "bolum": "Kahveler", "site_urun_kodu": "YENI-2"}]}),
+        encoding="utf-8")
+    y.bekleyen_onaylari_kataloga_isle(proje)
+    assert _katalogdaki_kod(proje) == "YENI-2"
+
+
 def test_menude_ad_bulunamayan_satir_onaylanamaz(proje):
     gid = _bekleyen_gozlem_ekle(proje, bulunan=None)
     assert not next(r for r in y.onay_bekleyenler(proje) if r["gozlem_id"] == gid)["onaylanabilir"]
