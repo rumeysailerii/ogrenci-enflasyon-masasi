@@ -183,8 +183,9 @@ def test_grup_listesi_kategori_basliklariyla(site):
     assert '<optgroup label="Kırtasiye › Yazı gereçleri"><option>Yazı gereçleri</option></optgroup>' in sayfa
     assert '<optgroup label="Kırtasiye › Fotokopi"><option>Fotokopi</option></optgroup>' in sayfa
     assert ('<optgroup label="Sağlık › Kişisel bakım"><option>Şampuan / diş macunu</option>'
-            '<option>Ped / hijyen</option></optgroup>') in sayfa
-    assert '<optgroup label="Sağlık › Temizlik"><option>Deterjan / tuvalet kağıdı</option></optgroup>' in sayfa
+            '<option>Ped / hijyen</option><option>Sabun</option></optgroup>') in sayfa
+    assert ('<optgroup label="Sağlık › Temizlik"><option>Deterjan / tuvalet kağıdı</option>'
+            '<option>Bulaşık deterjanı</option><option>Çamaşır suyu</option></optgroup>') in sayfa
     assert sayfa.index('label="Yemek › Dışarıda yeme-içme"') < sayfa.index('label="Yemek › Market gıda"')
 
 

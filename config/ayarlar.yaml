@@ -78,8 +78,8 @@ alt_kategori_agirliklari:
     kira: 0.50
     enerji: 0.12
   saglik:                        # 2026-12-13: temizlik (deterjan, tuvalet kağıdı) barınmadan geldi
-    kisisel_bakim: 0.67          #   YER TUTUCU: her grup eşit (3 grup)
-    temizlik: 0.33
+    kisisel_bakim: 0.50          #   YER TUTUCU: her grup eşit (2026-12-27: 3 + 3 = 6 grup)
+    temizlik: 0.50
   ulasim:
     sehir_ici: 0.80
     sehirlerarasi: 0.20
