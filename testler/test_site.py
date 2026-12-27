@@ -83,7 +83,10 @@ def test_genel_bakis_il_secici_ve_okunur_tarih(site):
     assert "Ankara için henüz yayımlanmış bir değer yok" in site.get("/?il=ankara").text
 
 
-def test_aylik_tabloda_ay_adi(site):
+def test_eski_aylik_sekmesi_yeni_sayfaya_gider(site):
+    assert 'href="/aylik"' not in site.get("/").text and "Aylık değişim" not in site.get("/").text
+    r = site.get("/aylik?il=istanbul", follow_redirects=False)
+    assert r.status_code == 307 and r.headers["location"] == "/aylik-enflasyon?il=istanbul"
     t = site.get("/aylik").text
     assert "Aralık 2026" in t and "Kasım 2026" in t
 
@@ -383,7 +386,7 @@ def test_onay_bekleyenler_sayfasi(site):
 
 def test_kenar_menusu_ve_kategori_sayfalari(site):
     t = site.get("/").text
-    sira = [t.index(f'href="{y}') for y in ("/barinma", "/kirtasiye", "/saglik", "/yemek", "/aylik", "/indir", "/yontem")]
+    sira = [t.index(f'href="{y}') for y in ("/barinma", "/kirtasiye", "/saglik", "/yemek", "/aylik-enflasyon", "/indir", "/yontem")]
     assert sira == sorted(sira)                        # menü sırası; Yöntem en sonda
     assert 'href="/kira' not in t.split("</nav>")[0] and "Kategoriler ve gruplar" not in t
     t = site.get("/yemek?il=istanbul").text

@@ -12,7 +12,7 @@ from enflasyon.endeks import hafta_ayi as okur_hafta_ayi
 from enflasyon.endeks import hafta_baslangici
 from enflasyon.katalog import TUM_ILLER, ayarlari_oku, il_adi, iller, katalog_oku
 from enflasyon.veritabani import salt_okunur_motor
-from web.grafik import (ALANLAR, AYLIK_KARTLAR, BAZ_ETIKETI, baz_metni, SERI_RENKLERI, degisim_html, SEVIYE_ADLARI, ad, alan_grafigi, alan_ozeti, aylik_tablo, bulten_cumlesi, cizgi,
+from web.grafik import (ALANLAR, AYLIK_KARTLAR, BAZ_ETIKETI, baz_metni, SERI_RENKLERI, degisim_html, ad, alan_grafigi, alan_ozeti, aylik_tablo, bulten_cumlesi, cizgi,
                         cizgi_rengi, il_rengi, kart_html, kartlar_html, liste_html, stil, tr_sayi,
                         yayimlanan_hesaplama)
 
@@ -424,37 +424,6 @@ def kategoriler(il: str | None, kategori: str | None, secili_gruplar: list[str])
     sonuc["tablo"] = sorted(({"alt": ad(gruplar_csv[r["kod"]]["alt_kategori"]), "grup": r["kod"],
                               "endeks": tr_sayi(r["endeks"]), "baz": baz_metni(r["endeks"]), "izlenen": int(r["gozlem_sayisi"] or 0)}
                              for _, r in tablo.iterrows()), key=lambda r: (r["alt"], r["grup"]))
-    return sonuc
-
-
-def aylik(il: str | None) -> dict:
-    hid, tum_df = yayimlanan()
-    s = il_secimi(tum_df, il)
-    df = s["df"]
-    sonuc = {"kunye": kunye(hid, tum_df), "il": s, "satirlar": []}
-    if df.empty:
-        return sonuc
-    m = yayimlanan_aylik()
-    m = m[m["il"] == s["secili"]] if not m.empty else m
-    am = aylik_tablo(m)
-    if not am.empty:      # bu ayın verisi henüz gelmemiş (kardeşlerinden yürütülen) aylık seriler işaretlenir
-        bekleyen = set(map(tuple, m.loc[m["durum"] == "yerine_konan", ["seviye", "kod", "donem"]].values))
-        am["_bekliyor"] = [(r.seviye, r.kod, r.ay) in bekleyen for r in am.itertuples()]
-    ay = pd.concat([aylik_tablo(df).assign(endeks_turu="Haftalık", _e=0, _bekliyor=False),
-                    am.assign(endeks_turu="Aylık", _e=1)], ignore_index=True)
-    ay = ay[ay["seviye"].isin(["genel", "anket_kategorisi", "alt_kategori"])].copy()
-    sira = {"genel": 0, "anket_kategorisi": 1, "alt_kategori": 2}
-    ay["_s"] = ay["seviye"].map(sira)
-    ay = ay.sort_values(["ay", "_e", "_s"], ascending=[False, True, True])
-    sonuc["satirlar"] = [{"ay": ay_adi(r["ay"]), "tur": r["endeks_turu"], "duzey": SEVIYE_ADLARI[r["seviye"]],
-                          "ad": ad(r["kod"]),
-                          "endeks": "—" if r["_bekliyor"] is True else tr_sayi(r["endeks"]),
-                          "baz": "—" if r["_bekliyor"] is True else baz_metni(r["endeks"]),
-                          "aylik": "veri bekleniyor" if r["_bekliyor"] is True else
-                          tr_sayi(r["aylik_degisim"] if pd.notna(r["aylik_degisim"]) else None, isaret=True),
-                          "yillik": tr_sayi(r["yillik_degisim"] if pd.notna(r["yillik_degisim"]) else None, isaret=True)}
-                         for _, r in ay.iterrows()]
-    sonuc["bos"] = ay["aylik_degisim"].isna().all()
     return sonuc
 
 

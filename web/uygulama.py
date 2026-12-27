@@ -35,7 +35,6 @@ sablon = Jinja2Templates(directory=str(Path(__file__).parent / "sablonlar"))
 
 OKUR_MENU = [("/", "📈", "Genel bakış"), ("/barinma", "🏠", "Barınma"), ("/kirtasiye", "✏️", "Kırtasiye"),
              ("/saglik", "🩺", "Sağlık"), ("/yemek", "🍽️", "Yemek"), ("/aylik-enflasyon", "📊", "Aylık enflasyon"),
-             ("/aylik", "🗓️", "Aylık değişim"),
              ("/indir", "⬇️", "Veriyi indir"), ("/yontem", "📐", "Yöntem")]
 YONETICI_MENU = [("/yonetici/kilavuz", "📘", "Kullanma kılavuzu"), ("/yonetici", "🛠️", "Panel"), ("/yonetici/fiyat", "✍️", "Fiyat girişi"),
                  ("/yonetici/urunler", "📦", "Ürünler"), ("/yonetici/eksik", "🧩", "Eksik veri"),
@@ -119,9 +118,11 @@ def sayfa_aylik_enflasyon(request: Request, il: str | None = None):
     return _okur_sayfasi(request, "aylik_enflasyon.html", okur.aylik_enflasyon, il)
 
 
-@app.get("/aylik", response_class=HTMLResponse)
-def sayfa_aylik(request: Request, il: str | None = None):
-    return _okur_sayfasi(request, "aylik.html", okur.aylik, il)
+@app.get("/aylik")
+def eski_aylik(request: Request):
+    """Kaldırılan "Aylık değişim" sekmesi: eski bağlantılar Aylık enflasyon sayfasına gider."""
+    soru = request.url.query
+    return RedirectResponse("/aylik-enflasyon" + (f"?{soru}" if soru else ""), status_code=307)
 
 
 @app.get("/yontem", response_class=HTMLResponse)
