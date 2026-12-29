@@ -54,17 +54,21 @@ iller:
 # ENDEKS AĞIRLIKLARI
 # ---------------------------------------------------------------------
 # 1) Anket kategorileri: Anketten gelecek harcama payları. Toplamı 1 olmalı.
-#    Şimdilik YER TUTUCU değerler — anket sonuçları gelince güncellenecek.
+#    Öğrenci harcama panelinden gelir (aşağıda 2026-12-29).
 #    Ürünü olmayan kategori hesaplanmaz ve ağırlığı diğerlerine oransal
 #    dağıtılır. 2026-12-02: "Sağlık" kaldırıldı, yerine "Kırtasiye" geldi.
 #    2026-12-03: "Sağlık" geri açıldı (kişisel bakım: şampuan, diş macunu, ped); payı
 #    barınmanın eski kişisel bakım payından (0.35 x 0.08 ≈ 0.03) alındı.
 #    2026-12-27: ulaşım (0.15) ve sosyal yaşam (0.10) ölçülmediği için 0 yapıldı; payları
 #    yemek, barınma ve sağlığa eski oranlarıyla (35 : 32 : 3) dağıtıldı. Kırtasiye değişmedi.
+#    2026-12-29: harcama panelinin ilk 4 haftasına göre güncellendi (16 Ekim 2026'dan başlayan
+#    haftalar; 59 öğrenci, üç il eşit): yemek 40.1, barınma 19.9, sağlık 4.9 → toplamı 0.95'e
+#    ölçeklendi. Kırtasiye panelde sorulmadığı için 0.05 kaldı. GEÇİCİ: 14 öğrencinin barınma
+#    harcamasının neden 0 olduğu henüz sorulmadı.
 anket_kategorisi_agirliklari:
-  yemek: 0.475
-  barinma: 0.434
-  saglik: 0.041
+  yemek: 0.59
+  barinma: 0.29
+  saglik: 0.07
   ulasim: 0.0
   kirtasiye: 0.05
   sosyal_yasam: 0.0

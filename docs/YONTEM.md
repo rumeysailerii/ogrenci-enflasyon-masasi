@@ -158,10 +158,14 @@ birleşir:
 
 > I_üst(t) = Σ w_c · I_c(t) ÷ Σ w_c
 
-**Kategori payları (2026-12-27, anket sonuçları gelene kadar geçici):** yemek
-%47,5 (yarısı dışarıda yeme içme, yarısı market), barınma %43,4, sağlık ve temizlik
-%4,1, kırtasiye %5. Ulaşım ve sosyal yaşam ölçülmediği için %0'dır; eski payları
-(%15 ve %10) yemek, barınma ve sağlığa kendi oranlarıyla dağıtılmıştır. Haftalık
+**Kategori payları (2026-12-29, geçici):** yemek %59 (yarısı dışarıda yeme içme,
+yarısı market), barınma %29, sağlık ve temizlik %7, kırtasiye %5. Paylar üç ilden 59
+öğrencinin 16 Ekim 2026'dan başlayan dört haftalık harcamalarından hesaplanmıştır;
+illerin payları eşit ağırlıkla ortalanır. Panelde harcamanın %40'ı beslenme, %20'si
+barınma, %5'i sağlık, %26'sı sosyal yaşam, %10'u ulaşımdır. Son ikisinin fiyatları
+henüz ölçülmediği için payları %0'dır; kalan üç kategori kendi oranlarıyla %95'e
+tamamlanır. Kırtasiye panelde sorulmadığı için payı varsayımdır. Panel küçük olduğu
+ve bazı kayıtlar doğrulanmayı beklediği için paylar değişebilir. Haftalık
 genel endekse yemek ile sağlık ve temizlik, aylık endekse barınma ve kırtasiye ile
 ayda bir toplanan yemek ürünleri girer.
 
