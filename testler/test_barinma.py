@@ -14,9 +14,9 @@ from enflasyon.birimler import BIRIM_DONUSUM
 from enflasyon.katalog import aktif_mi, ayarlari_oku, urunleri_oku
 
 PROJE = Path(__file__).resolve().parent.parent
-MARMARA = ["kira__marmara__kadikoy_goztepe_m2", "kira__marmara__kadikoy_feneryolu_m2",
-           "kira__marmara__uskudar_unalan_m2", "kira__marmara__atasehir_ornek_m2",
-           "kira__marmara__atasehir_esatpasa_m2"]
+MARMARA = ["kira__marmara__kadikoy_goztepe_m2__endeksa", "kira__marmara__kadikoy_feneryolu_m2__endeksa",
+           "kira__marmara__uskudar_unalan_m2__endeksa", "kira__marmara__atasehir_ornek_m2__endeksa",
+           "kira__marmara__atasehir_esatpasa_m2__endeksa"]
 
 
 def test_kira_mahalleleri_katalogda():
@@ -59,14 +59,16 @@ def test_aylik_kira_endeksi(tmp_path):
 
 
 def test_her_mahallenin_iki_kaynagi_var():
-    """Her aktif mahallenin bir emlakjet, bir de sahibinden satırı vardır (ayrı seriler).
+    """Her aktif mahallenin bir endeksa, bir de sahibinden satırı vardır (ayrı seriler); emlakjet satırları
+    2 Ocak 2027'den beri pasif.
     Balmumcu ve Mimar Kemalettin ilan azlığından pasif; yerlerine Gayrettepe ve Kocamustafapaşa."""
     katalog = {u["urun_id"]: u for u in urunleri_oku(PROJE, ayarlari_oku(PROJE))}
     kira = [uid for uid, u in katalog.items() if uid.startswith("kira__") and aktif_mi(u)]
-    emlakjet = {uid for uid in kira if uid.endswith("_m2")}
+    assert not [uid for uid in kira if uid.endswith("_m2")]
+    endeksa = {uid.removesuffix("__endeksa") for uid in kira if uid.endswith("__endeksa")}
     sahibinden = {uid.removesuffix("__sahibinden") for uid in kira if uid.endswith("__sahibinden")}
-    assert len(emlakjet) == 19 and emlakjet == sahibinden
+    assert len(endeksa) == 19 and endeksa == sahibinden
     assert not aktif_mi(katalog["kira__ytu_yildiz__besiktas_balmumcu_m2"])
     assert not aktif_mi(katalog["kira__iu_beyazit__fatih_mimar_kemalettin_m2"])
-    for uid in emlakjet:
-        assert katalog[uid]["grup"] == katalog[uid + "__sahibinden"]["grup"]
+    for uid in endeksa:
+        assert katalog[uid + "__endeksa"]["grup"] == katalog[uid + "__sahibinden"]["grup"]
