@@ -256,7 +256,8 @@ def panel(request: Request):
     ayar = ayarlari_oku(PROJE)
     bulgular = kontrol_et(PROJE, sessiz=True)
     katalog = [u for u in urunleri_oku(PROJE, ayar) if aktif_mi(u)]
-    sayilar = [(_il_adi(il), sum(urun_ili(u) == il for u in katalog)) for il in [*iller(ayar), TUM_ILLER]]
+    sayilar = [(_il_adi(il), sum(urun_ili(u) == il for u in katalog)) for il in iller(ayar)]
+    sayilar.append((_il_adi(TUM_ILLER), len(katalog)))
     adres = vt.veritabani_adresi(PROJE, ayar)
     return _sayfa(request, "yonetici/panel.html", hatalar=[str(b) for b in bulgular if b.seviye == "HATA"],
                   uyarilar=[str(b) for b in bulgular if b.seviye == "UYARI"], sayilar=sayilar,
