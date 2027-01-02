@@ -32,6 +32,8 @@ Dönem:       ISO hafta (ör. 2026-W48). Baz dönem = ayarlar.yaml → endeks.ba
    haftaki ortalama değişimiyle yürütülür ("yerine_konan"). Sonradan katılan bir grup,
    katıldığı hafta bağlı olduğu üst düğümün o haftaki değeriyle başlar ("yeni"); böylece
    üst endekste yapay sıçrama olmaz.
+   Ayın ilk iki haftasından sonra katılan ürün o ayın hesabına girmez; fiyatı ayın son haftasında
+   başlangıç sayılır, değişimi sonraki aydan itibaren ölçülür (gec_katilanlari_ertele, 2027-01-02).
 
 8) Haftalık ve aylık endeks AYRI hesaplanır (2026-12-13):
    * Haftalık endeks yalnız her hafta fiyatı toplanan ürünlerle (katalog: cekim_sikligi = haftalik).
@@ -65,8 +67,9 @@ from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-YONTEM_SURUMU = "v4"        # v2: il bazında hesap + "tüm iller" serisi; v3: haftalık ve aylık endeks ayrı
+YONTEM_SURUMU = "v5"        # v2: il bazında hesap + "tüm iller" serisi; v3: haftalık ve aylık endeks ayrı
                             # v4: mağaza payı yalnız önceki dönemden fiyatı olan ürünlere bölünür
+                            # v5: ay ortasından sonra katılan ürün o ayın hesabına girmez
 
 
 # ---------------------------------------------------------------------------
@@ -475,6 +478,26 @@ def fiyat_serileri(proje: Path, urunler: dict[str, dict], fiyat_alani: str, test
     return seriler, haftalar
 
 
+def gec_katilanlari_ertele(seriler: dict[str, dict[str, tuple[float, bool]]]) -> dict:
+    """Ayın ilk iki haftasından sonra katılan ürünü o ayın hesabından çıkarır: ayın son haftasından
+    önceki fiyatları kullanılmaz, son haftanın fiyatı başlangıç olur.
+
+    Neden: katılan grup üst düğümün O HAFTAKİ düzeyinden başlar. O hafta geçici indirim varsa grup, indirim
+    bittikten sonra da düşük düzeyde kalır ve ayın değişimini olduğundan aşağı gösterir.
+    İzlenmesi bütünüyle ay ortasından sonra başlayan ilde (önceki ürünü yok) uygulanmaz."""
+    ilkler = {u: min(s) for u, s in seriler.items() if s}
+    if not ilkler:
+        return seriler
+    il_ilk, sonuc = min(ilkler.values()), {}
+    for u, s in seriler.items():
+        aydakiler = ayin_haftalari(hafta_ayi(ilkler[u])) if s else []
+        if ilkler.get(u) in aydakiler[2:-1] and il_ilk < aydakiler[2]:
+            s = {h: v for h, v in s.items() if h >= aydakiler[-1]}
+        if s:
+            sonuc[u] = s
+    return sonuc
+
+
 def _gecerli_gozlemler(proje: Path) -> list:
     from sqlalchemy import select
     from . import veritabani as vt
@@ -592,7 +615,8 @@ def calistir(proje: Path, test_dahil: bool = False, fiyat_alani: str | None = No
     for il, kok_il in koklar.items():
         ilin = {u for d in kok_il.tum() for u in d.urunler}
         uyarilar += [f"{il_adi(ayar, il)}: {m}" for m in
-                     hesapla(kok_il, {u: s for u, s in seriler.items() if u in ilin}, haftalar, baz, tahmin_siniri)]
+                     hesapla(kok_il, gec_katilanlari_ertele({u: s for u, s in seriler.items() if u in ilin}),
+                             haftalar, baz, tahmin_siniri)]
     birlesik = illeri_birlestir(koklar, il_agirlik, haftalar)
     surum = f"{YONTEM_SURUMU}|{alan}|test_dahil={int(test_dahil)}"
 

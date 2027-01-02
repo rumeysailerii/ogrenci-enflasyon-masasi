@@ -211,6 +211,10 @@ birlikte açıklanır.
 
 ### 6.6 Değişim oranları
 
+- **Ay ortasından sonra eklenen ürün:** Ayın ilk iki haftasından sonra izlenmeye
+  başlanan ürün o ayın hesabına girmez. Ayın son haftasındaki fiyatı başlangıç
+  sayılır, değişimi sonraki aydan itibaren ölçülür. Böylece geçici bir indirim
+  haftasında eklenen ürünler ayın sonucunu aşağı çekmez.
 - **Haftalık:** I(t) ÷ I(t−1) − 1
 - **Aylık:** ayın haftalık endekslerinin ortalaması, bir önceki ayın ortalamasıyla
   karşılaştırılır (bir hafta, perşembesi hangi aydaysa o aya sayılır).

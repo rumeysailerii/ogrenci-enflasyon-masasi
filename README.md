@@ -235,6 +235,7 @@ Ayrıntı: [docs/YONTEM.md](docs/YONTEM.md), kod: `enflasyon/endeks.py`.
   yürütülür; ürün dönünce aradaki değişim kaybolmaz. Başka mağazanın fiyatı kopyalanmaz.
   Bütün grup eksikse kardeş grupların ortalamasıyla yürütülür (`yerine_konan`); sonradan
   katılan grup üst düğümün değeriyle başlar (`yeni`).
+  Ayın ilk iki haftasından sonra katılan ürün o ayın hesabına girmez, sonraki aydan itibaren sayılır.
 - Gramaj/boy değişirse fiyat değişimi sayılmaz, ürün yeni kimlikle izlenir.
 - Hesap her il için ayrı yapılır; "tüm iller" serisi il ağırlıklarıyla zincirleme ortalama.
 - Çıktılar: haftalık endeks, aylık ortalama ve aylık/yıllık değişim, grup ortalama birim
