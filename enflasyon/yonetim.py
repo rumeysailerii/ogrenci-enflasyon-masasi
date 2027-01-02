@@ -128,6 +128,13 @@ def manuel_girilecek_urunler(proje: Path) -> list[dict]:
             ((u.get("veri_girisi") or "") == "manuel" or u["platform"] not in otomatik)]
 
 
+def fiyat_girilebilecek_urunler(proje: Path) -> list[dict]:
+    """Fiyat girişi ekranında ve Excel şablonunda listelenen ürünler: BÜTÜN aktif ürünler. Otomatik
+    çekilenler de listededir; çekim kaçırırsa (şube kapalı, sayfa hatası) fiyatları elle girilebilsin."""
+    elle = {u["urun_id"] for u in manuel_girilecek_urunler(proje)}
+    return [{**u, "elle": u["urun_id"] in elle} for u in urunleri_oku(proje, ayarlari_oku(proje)) if aktif_mi(u)]
+
+
 def belge_kaydet(proje: Path, dosya_adi: str, icerik: bytes, urun_id: str, tarih: date) -> str:
     """Kanıt dosyasını (fiyat fotoğrafı, PDF tarife) kaydeder ve gözleme yazılacak yeri döndürür.
     Bilgisayarda: veri/belgeler/<tarih>/ altına. İnternetteki kopyada: veritabanındaki
@@ -270,21 +277,24 @@ FIYAT_SABLON_SUTUNLARI = ["ürün kodu", "il", "grup", "işletme / market", "ür
 
 
 def manuel_excel_sablonu(proje: Path, il: str | None = None) -> bytes:
-    """Toplu fiyat girişi şablonu: seçilen ilin elle girilecek ürünleri hazır yazılıdır;
-    kullanıcı yalnızca tarih ve fiyat sütunlarını doldurur."""
+    """Toplu fiyat girişi şablonu: seçilen ilin bütün aktif ürünleri hazır yazılıdır; kullanıcı yalnızca
+    tarih ve fiyat sütunlarını doldurur. Son sütun ürünün normalde elle mi otomatik mi toplandığını söyler."""
     import pandas as pd
     from openpyxl.styles import Font, PatternFill
 
     from .katalog import il_adi, ilde_mi, urun_ili
     ayar = ayarlari_oku(proje)
-    urunler = sorted((u for u in manuel_girilecek_urunler(proje) if il in (None, "", TUM_ILLER) or ilde_mi(u, il)),
+    urunler = sorted((u for u in fiyat_girilebilecek_urunler(proje) if il in (None, "", TUM_ILLER) or ilde_mi(u, il)),
                      key=lambda u: (urun_ili(u), u["grup"], u["marka_isletme"], u["urun"]))
     df = pd.DataFrame([[u["urun_id"], il_adi(ayar, urun_ili(u)), u["grup"], u["marka_isletme"], u["urun"],
-                        f"{u['birim_miktar']} {u['birim_turu']}", "", None, None, "", "", ""] for u in urunler],
-                      columns=FIYAT_SABLON_SUTUNLARI)
+                        f"{u['birim_miktar']} {u['birim_turu']}", "", None, None, "", "", "",
+                        "elle" if u["elle"] else "otomatik"] for u in urunler],
+                      columns=[*FIYAT_SABLON_SUTUNLARI, "toplama"])
     aciklama = pd.DataFrame([
         ("Ne yapılır?", "Fiyatını gördüğünüz ürünlerin satırına tarih ve ödenen fiyatı yazın. Fiyatı boş "
-                        "satırlar atlanır; silmenize gerek yok."),
+                        "satırlar atlanır; silmenize gerek yok. Başlıklardaki oklarla il, işletme ya da ürüne göre "
+                        "süzebilirsiniz."),
+        ("toplama", "'otomatik' ürünleri sistem kendisi çeker; yalnız Eksik veri sayfasında eksik görünüyorlarsa girin."),
         ("tarih", "Fiyatı gördüğünüz gün (ör. 24.11.2026). Boşsa yükleme formundaki tarih kullanılır."),
         ("ödenen fiyat", "Öğrencinin ödeyeceği fiyat, TL (ör. 42,50). İndirim varsa indirimli fiyat."),
         ("liste fiyatı", "Yalnız indirim varsa üstü çizili fiyat; yoksa boş."),
@@ -299,6 +309,7 @@ def manuel_excel_sablonu(proje: Path, il: str | None = None) -> bytes:
         aciklama.to_excel(yaz, sheet_name="Nasıl doldurulur", index=False)
         sayfa = yaz.book["Fiyatlar"]
         sayfa.freeze_panes = "B2"
+        sayfa.auto_filter.ref = sayfa.dimensions
         sari = PatternFill("solid", fgColor="FFF4CC")
         for sutun in sayfa.columns:
             baslik = sutun[0].value

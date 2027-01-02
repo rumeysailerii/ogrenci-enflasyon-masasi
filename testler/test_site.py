@@ -14,7 +14,7 @@ from sqlalchemy import insert, select
 from enflasyon import veritabani as vt
 from enflasyon import yetki
 from enflasyon import yonetim as y
-from enflasyon.katalog import ayarlari_oku, onbellek_temizle, urunleri_oku
+from enflasyon.katalog import ayarlari_oku, onbellek_temizle, urun_ili, urunleri_oku
 
 PROJE = Path(__file__).resolve().parent.parent
 SIFRE = "deneme-sifresi-123"
@@ -254,6 +254,23 @@ def test_excel_ile_toplu_fiyat_girisi(site):
     assert g["migros_kizilay__pinar_sut_1_l_ankara"]["durum"] == "gecerli"            # şablondaki "1000 ml" = katalog miktarı
     assert g["odtu_kantini__cay_ince_belli_ankara"]["gozlem_tarihi"] == ONCEKI.isoformat()
     assert g["migros_kizilay__pinar_sut_1_l_ankara"]["giren_kisi"] == "Ali"
+
+
+def test_otomatik_urun_elle_girilebilir(site):
+    """Otomatik çekilen ürünler de (Migros, Popeyes…) giriş ekranında ve şablondadır; çekim kaçırınca elle girilir."""
+    c = _giris(site)
+    otomatik = next(u for u in y.fiyat_girilebilecek_urunler(PROJE) if not u["elle"])
+    uid, il = otomatik["urun_id"], urun_ili(otomatik)
+    sayfa = c.get(f"/yonetici/fiyat?il={il}").text
+    assert f'value="{uid}"' in sayfa and 'id="urun_ara"' in sayfa and 'id="urun_isletme"' in sayfa
+    sablon = pd.read_excel(io.BytesIO(c.get(f"/yonetici/fiyat/sablon.xlsx?il={il}").content), dtype=object)
+    assert sablon.set_index("ürün kodu").loc[uid, "toplama"] == "otomatik"
+    assert "elle" in set(sablon["toplama"])
+    sablon.loc[sablon["ürün kodu"] == uid, "ödenen fiyat"] = "50"
+    r = c.post("/yonetici/fiyat/toplu", data={"tarih": date.today().isoformat(), "kisi": "Ali", "il": il,
+                                              "baglanti": "https://ornek.com/fiyat"},
+               files={"dosya": ("fiyat.xlsx", _excel(sablon), "x")})
+    assert "1 fiyat kaydedildi" in r.text or "1/1" in r.text, r.text[-2500:]
 
 
 def test_toplu_fiyat_hatali_satir_raporlanir(site):

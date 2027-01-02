@@ -250,10 +250,11 @@ def panel(request: Request):
 
 # --- Fiyat girişi -------------------------------------------------------------
 def _fiyat_sayfasi(request: Request, il: str = TUM_ILLER, **ek) -> HTMLResponse:
-    urunler = sorted((u for u in y.manuel_girilecek_urunler(PROJE) if il == TUM_ILLER or ilde_mi(u, il)),
+    urunler = sorted((u for u in y.fiyat_girilebilecek_urunler(PROJE) if il == TUM_ILLER or ilde_mi(u, il)),
                      key=lambda u: (urun_ili(u), u["grup"], u["marka_isletme"], u["urun"]))
     secenek = [(u["urun_id"], f"[{_il_adi(urun_ili(u))}] {u['grup']} · {u['marka_isletme']} – {u['urun']} "
-                              f"({u['birim_miktar']} {u['birim_turu']})") for u in urunler]
+                              f"({u['birim_miktar']} {u['birim_turu']})" + ("" if u["elle"] else " · otomatik"),
+                u["marka_isletme"]) for u in urunler]
     try:
         son = y.son_manuel_girisler(PROJE)
     except Exception:

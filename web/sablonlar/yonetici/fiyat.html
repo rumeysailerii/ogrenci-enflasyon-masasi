@@ -3,20 +3,23 @@
 {% from "yonetici/_il.html" import il_secici %}
 {% block yonetici %}
 <h1>✍️ Fiyat girişi</h1>
-<p>Otomatik çekilemeyen fiyatlar. Giren kişi ve kanıt (fotoğraf, PDF ya da bağlantı) zorunludur.</p>
+<p>Bütün aktif ürünler listelenir. Yanında <i>otomatik</i> yazanları sistem kendisi çeker; yalnız <a href="/yonetici/eksik">Eksik veri</a> sayfasında eksik görünüyorlarsa girin. Giren kişi ve kanıt (fotoğraf, PDF ya da bağlantı) zorunludur.</p>
 {{ mesajlar(mesaj, hata, uyari) }}
 {{ il_secici(il, il_secenekleri, "/yonetici/fiyat") }}
 
 <div class="kutu">
 <h2 style="margin-top:0">Tek tek</h2>
 {% if not urunler %}
-  <div class="mesaj bilgi">Bu ilde elle girilecek aktif ürün yok. Önce <a href="/yonetici/urunler">Ürünler</a> sayfasından ürün ekleyin.</div>
+  <div class="mesaj bilgi">Bu ilde aktif ürün yok. Önce <a href="/yonetici/urunler">Ürünler</a> sayfasından ürün ekleyin.</div>
 {% else %}
 <form method="post" action="/yonetici/fiyat" enctype="multipart/form-data">
   <input type="hidden" name="il" value="{{ il }}">
   <div class="alanlar">
-    <div class="genis"><label for="urun_id">Ürün</label>
-      <select id="urun_id" name="urun_id" required>{% for k, ad in urunler %}<option value="{{ k }}">{{ ad }}</option>{% endfor %}</select></div>
+    <div><label for="urun_ara">Ürün ara (ürün, işletme, grup)</label><input id="urun_ara" type="search" placeholder="ör. popeyes patates" autocomplete="off"></div>
+    <div><label for="urun_isletme">İşletme / market</label>
+      <select id="urun_isletme"><option value="">Hepsi</option>{% for m in urunler|map(attribute=2)|unique|sort %}<option>{{ m }}</option>{% endfor %}</select></div>
+    <div class="genis"><label for="urun_id">Ürün <span id="urun_sayi" class="not" aria-live="polite"></span></label>
+      <select id="urun_id" name="urun_id" required><option value="">Ürün seçin…</option>{% for k, ad, isletme in urunler %}<option value="{{ k }}" data-isletme="{{ isletme }}">{{ ad }}</option>{% endfor %}</select></div>
     <div><label for="tarih">Gözlem tarihi</label><input id="tarih" type="date" name="tarih" value="{{ bugun }}" max="{{ bugun }}" required></div>
     <div><label for="raf">Ödenen fiyat (TL)</label><input id="raf" name="raf" inputmode="decimal" placeholder="ör. 15,50" required></div>
     <div><label for="normal">Liste (üstü çizili) fiyat — indirim yoksa boş</label><input id="normal" name="normal" inputmode="decimal"></div>
@@ -29,6 +32,43 @@
   </div>
   <p><button class="ana" type="submit">Kaydet</button></p>
 </form>
+<script>
+// Ürün listesini arama kutusu ve işletmeye göre süzer. Türkçe harf ve büyük/küçük harf fark etmez.
+(function () {
+  var ara = document.getElementById("urun_ara"), isl = document.getElementById("urun_isletme"),
+      liste = document.getElementById("urun_id"), sayi = document.getElementById("urun_sayi");
+  function sade(s) {
+    return s.toLocaleLowerCase("tr").replace(/ı/g, "i").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  }
+  var bos = liste.options[0];
+  var hepsi = Array.from(liste.options).slice(1).map(function (o) {
+    return {o: o, isletme: o.dataset.isletme, metin: sade(o.text + " " + o.value)};
+  });
+  function suz() {
+    var kelimeler = sade(ara.value).split(/\s+/).filter(Boolean), secili = liste.value;
+    var uyan = hepsi.filter(function (u) {
+      return (!isl.value || u.isletme === isl.value) &&
+             kelimeler.every(function (k) { return u.metin.indexOf(k) >= 0; });
+    });
+    var suzuldu = kelimeler.length > 0 || isl.value !== "";
+    liste.replaceChildren.apply(liste, [bos].concat(uyan.map(function (u) { return u.o; })));
+    liste.size = suzuldu ? Math.min(10, uyan.length + 1) : 1;
+    bos.text = uyan.length ? "Ürün seçin…" : "Eşleşen ürün yok";
+    // Yanlış ürüne fiyat yazılmasın: seçim ancak kullanıcı seçtiyse ya da tek ürün kaldıysa dolu olur.
+    liste.value = uyan.some(function (u) { return u.o.value === secili; }) ? secili
+      : (uyan.length === 1 ? uyan[0].o.value : "");
+    sayi.textContent = "— " + uyan.length + " ürün";
+    try { sessionStorage.setItem("fiyat_suz", JSON.stringify([ara.value, isl.value])); } catch (e) {}
+  }
+  // Art arda girişte (aynı dükkân) süzgeç kayıttan sonra da durur.
+  try { var eski = JSON.parse(sessionStorage.getItem("fiyat_suz") || "[]"); ara.value = eski[0] || ""; isl.value = eski[1] || ""; } catch (e) {}
+  if (isl.selectedIndex < 0) isl.value = "";
+  ara.addEventListener("input", suz);
+  ara.addEventListener("keydown", function (e) { if (e.key === "Enter") e.preventDefault(); });
+  isl.addEventListener("change", suz);
+  suz();
+})();
+</script>
 {% endif %}
 </div>
 
