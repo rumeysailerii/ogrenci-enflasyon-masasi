@@ -253,18 +253,19 @@ def _endeks_il_gecisi(motor: Engine) -> None:
 
 def _eksik_sutunlari_ekle(motor: Engine) -> None:
     """Kod güncellenip tabloya yeni sütun eklendiğinde ESKİ veritabanına da ekler
-    (mevcut veriler korunur; yeni sütun boş başlar). Basit bir şema güncellemesi."""
+    (mevcut veriler korunur; yeni sütun boş başlar). Basit bir şema güncellemesi.
+    Bütün tabloların sütunları tek seferde okunur; eksik yoksa hiçbir tabloya dokunulmaz."""
     from sqlalchemy import inspect, text
-    denetci = inspect(motor)
+    var = {ad: {c["name"] for c in sutunlar}
+           for (_, ad), sutunlar in inspect(motor).get_multi_columns(filter_names=list(meta.tables)).items()}
+    eksikler = [(tablo, sutun) for tablo in meta.sorted_tables if tablo.name in var
+                for sutun in tablo.columns if sutun.name not in var[tablo.name] and sutun.nullable]
+    if not eksikler:
+        return
     with motor.begin() as bag:
-        for tablo in meta.sorted_tables:
-            if not denetci.has_table(tablo.name):
-                continue
-            var = {c["name"] for c in denetci.get_columns(tablo.name)}
-            for sutun in tablo.columns:
-                if sutun.name not in var and sutun.nullable:
-                    tip = sutun.type.compile(dialect=motor.dialect)
-                    bag.execute(text(f'ALTER TABLE {tablo.name} ADD COLUMN "{sutun.name}" {tip}'))
+        for tablo, sutun in eksikler:
+            tip = sutun.type.compile(dialect=motor.dialect)
+            bag.execute(text(f'ALTER TABLE {tablo.name} ADD COLUMN "{sutun.name}" {tip}'))
 
 
 # ---------------------------------------------------------------------------
@@ -326,6 +327,7 @@ def baglan(adres: str) -> Engine:
     """Bağlantıyı kurar; tablolar yoksa oluşturur, eksik sütunları ekler.
     Aynı adres için bağlantı bir kez kurulur ve saklanır (Supabase'e her
     seferinde yeniden bağlanmamak için)."""
+    from sqlalchemy import inspect
     if adres in _MOTORLAR:
         return _MOTORLAR[adres]
     postgres = adres.startswith("postgresql")
@@ -335,7 +337,8 @@ def baglan(adres: str) -> Engine:
         # bağlantı havuzuyla (pooler) uyumlu olmak için sunucu tarafı hazır sorgu kullanma
         secenek = {"pool_pre_ping": True, "connect_args": {"prepare_threshold": None}, **_havuz_secenegi()}
     motor = create_engine(adres, **secenek)
-    meta.create_all(motor)  # tablolar yoksa oluşturur, varsa dokunmaz
+    if set(meta.tables) - set(inspect(motor).get_table_names()):
+        meta.create_all(motor)  # eksik tabloları oluşturur, var olanlara dokunmaz
     _endeks_il_gecisi(motor)
     _eksik_sutunlari_ekle(motor)
     if postgres:
@@ -424,11 +427,19 @@ def _satir_guvenligi_ac(motor: Engine) -> None:
     """Supabase'de tabloları dışarıya kapatır: Row Level Security açılır ve hiçbir
     kural tanımlanmaz. Böylece Supabase'in herkese açık 'anon' anahtarıyla REST API
     üzerinden tablolar OKUNAMAZ/YAZILAMAZ. Bu program tabloların sahibi olan
-    kullanıcıyla doğrudan bağlandığı için etkilenmez."""
+    kullanıcıyla doğrudan bağlandığı için etkilenmez.
+
+    ALTER TABLE tabloyu kilitler; site aynı anda kullanılırken çakışıp bağlantı hatası verebilir.
+    Bu yüzden yalnız güvenliği KAPALI olan tabloya, her biri ayrı işlemde uygulanır."""
     from sqlalchemy import text
-    with motor.begin() as bag:
-        for tablo in meta.sorted_tables:
-            bag.execute(text(f'ALTER TABLE "{tablo.name}" ENABLE ROW LEVEL SECURITY'))
+    with motor.connect() as bag:
+        kapali = set(bag.execute(text(
+            "SELECT relname FROM pg_class WHERE relkind = 'r' AND NOT relrowsecurity "
+            "AND pg_table_is_visible(oid)")).scalars())
+    for tablo in meta.sorted_tables:
+        if tablo.name in kapali:
+            with motor.begin() as bag:
+                bag.execute(text(f'ALTER TABLE "{tablo.name}" ENABLE ROW LEVEL SECURITY'))
 
 
 # Katalogdan veritabanına kopyalanan ürün alanları (değişiklikleri izlenir)

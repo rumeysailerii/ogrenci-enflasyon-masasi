@@ -146,6 +146,17 @@ def test_eski_veritabanina_sutun_eklenir(tmp_path):
         assert b.execute(text("SELECT endeks FROM endeks_degerleri")).scalar() == 100
 
 
+@pytest.mark.parametrize("kapali, beklenen", [([], 0), (["belgeler", "baska_tablo"], 1)])
+def test_satir_guvenligi_yalniz_kapaliysa_acilir(kapali, beklenen):
+    """ALTER TABLE tabloyu kilitler: güvenliği zaten açık tabloya her bağlantıda yeniden uygulanmaz."""
+    from unittest.mock import MagicMock
+    motor = MagicMock()
+    motor.connect.return_value.__enter__.return_value.execute.return_value.scalars.return_value = kapali
+    vt._satir_guvenligi_ac(motor)
+    komutlar = [str(c.args[0]) for c in motor.begin.return_value.__enter__.return_value.execute.call_args_list]
+    assert komutlar == ['ALTER TABLE "belgeler" ENABLE ROW LEVEL SECURITY'] * beklenen
+
+
 def test_veritabani_adresi_ve_tasima(tmp_path, monkeypatch):
     """Adres önceliği (.env > ayarlar) ve SQLite -> başka bir veritabanına taşıma.
     (Supabase yerine ikinci bir SQLite dosyası hedef alınır; mantık aynıdır.)"""
