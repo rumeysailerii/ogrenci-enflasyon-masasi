@@ -50,6 +50,8 @@ def site(tmp_path, monkeypatch):
                       "ENFLASYON_YONETICI_SIFRE_OZETI": yetki.ozet_uret(SIFRE)}.items():
         monkeypatch.setenv(ad, deger)
     monkeypatch.delenv("ENFLASYON_YONETICI_KAPALI", raising=False)
+    from web.uygulama import _bildirim_sayisi
+    _bildirim_sayisi.clear()
     okur.onbellegi_temizle()
     onbellek_temizle()
     from web.uygulama import app
@@ -313,6 +315,29 @@ def test_eksik_veri_ve_yayimla(site):
     r = c.post("/yonetici/yayimla")
     assert r.status_code == 200 and "Yayımlandı: hesaplama no 2" in r.text
     assert c.get("/yonetici/excel").status_code == 200
+
+
+def test_sorun_bildir(site):
+    assert site.post("/yonetici/bildirimler", data={"mesaj": "x", "bildiren": "y"},
+                     follow_redirects=False).status_code == 303                       # giriş ister
+    assert "Sorun bildir" not in site.get("/").text
+    c = _giris(site)
+    for yol in ("kilavuz", "fiyat", "urunler", "eksik", "onay", "bildirimler"):
+        assert 'id="bildir-ac"' in c.get(f"/yonetici/{yol}").text
+    r = c.post("/yonetici/bildirimler", data={"mesaj": " ", "bildiren": "Berat", "arka": "1"})
+    assert r.status_code == 400 and r.json()["hata"] == "Sorunu yazın."
+    assert c.post("/yonetici/bildirimler", data={"mesaj": "a", "bildiren": ""}).status_code == 400
+    r = c.post("/yonetici/bildirimler", data={"mesaj": "<b>Ürün</b> yok", "bildiren": "Berat", "arka": "1",
+                                              "adres": "/yonetici/eksik?il=ankara"})
+    assert r.json() == {"tamam": True}
+    c.post("/yonetici/bildirimler", data={"mesaj": "ikinci", "bildiren": "Elay", "adres": "https://kotu.example"})
+    t = c.get("/yonetici/bildirimler").text
+    assert "&lt;b&gt;Ürün&lt;/b&gt; yok" in t and 'href="/yonetici/eksik?il=ankara">Eksik veri</a>' in t
+    assert "kotu.example" not in t and "Bildirimler (2)" in t
+    t = c.post("/yonetici/bildirimler/durum", data={"bildirim_id": 1, "cozuldu": "1"}).text
+    assert "Bildirimler (1)" in t and "Çözülenler (1)" in t
+    assert "Bildirimler (2)" in c.post("/yonetici/bildirimler/durum", data={"bildirim_id": 1, "cozuldu": "0"}).text
+    assert c.post("/yonetici/bildirimler/durum", data={"bildirim_id": 99, "cozuldu": "1"}).status_code == 400
 
 
 def test_yemeksepeti_subesi_otomatik_cekime_girer(site):

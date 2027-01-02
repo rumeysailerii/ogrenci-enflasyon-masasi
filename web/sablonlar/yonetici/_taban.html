@@ -1,6 +1,55 @@
 {% extends "taban.html" %}
 {% block baslik %}Yönetici · Öğrenci Enflasyon Masası{% endblock %}
 {% block icerik %}
-<div class="serit">🛠️ Yönetici paneli — buradaki değişiklikler veriyi etkiler. Okurlar yalnızca <i>yayımlanan</i> hesaplamayı görür.</div>
+<style>
+.serit-y{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.serit-y button{flex:none;padding:5px 12px;font-size:.88rem;border-color:transparent}
+#bildir-kutu{max-width:520px;margin:0 0 1rem auto}
+#bildir-kutu input{width:100%}
+#bildir-durum:empty{display:none}
+</style>
+<div class="serit serit-y"><span>🛠️ Yönetici paneli — buradaki değişiklikler veriyi etkiler. Okurlar yalnızca <i>yayımlanan</i> hesaplamayı görür.</span>
+  <button type="button" id="bildir-ac" aria-expanded="false" aria-controls="bildir-kutu">❗ Sorun bildir</button></div>
+<form id="bildir-kutu" class="kutu" method="post" action="/yonetici/bildirimler" hidden>
+  <b>Yöneticiye bildir</b>
+  <p class="not" style="margin:.2rem 0 .8rem">Bulunduğunuz sayfa bildirime kendiliğinden eklenir.</p>
+  <input type="hidden" name="adres" value="{{ request.url.path }}{{ '?' ~ request.url.query if request.url.query }}">
+  <label for="bildir-mesaj">Sorun nedir?</label>
+  <textarea id="bildir-mesaj" name="mesaj" rows="3" maxlength="2000" required></textarea>
+  <label for="bildir-ad" style="margin-top:.6rem">Adınız (ad / rumuz)</label>
+  <input id="bildir-ad" name="bildiren" maxlength="80" required>
+  <div style="margin-top:.8rem"><button class="ana" type="submit">Yöneticiye bildir</button> <button type="button" id="bildir-kapat">Vazgeç</button></div>
+</form>
+<div id="bildir-durum" class="mesaj" aria-live="polite"></div>
+<script>
+(function () {
+  var ac = document.getElementById('bildir-ac'), kutu = document.getElementById('bildir-kutu'),
+      durum = document.getElementById('bildir-durum'), gonder = kutu.querySelector('[type=submit]');
+  function goster(acik) {
+    kutu.hidden = !acik; ac.setAttribute('aria-expanded', acik);
+    if (acik) { yaz('', ''); document.getElementById('bildir-mesaj').focus(); } else { ac.focus(); }
+  }
+  function yaz(tur, metin) { durum.className = 'mesaj ' + tur; durum.textContent = metin; }
+  ac.addEventListener('click', function () { goster(kutu.hidden); });
+  document.getElementById('bildir-kapat').addEventListener('click', function () { goster(false); });
+  kutu.addEventListener('keydown', function (e) { if (e.key === 'Escape') goster(false); });
+  kutu.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var veri = new URLSearchParams(new FormData(kutu)); veri.set('arka', '1');
+    gonder.disabled = true;
+    fetch(kutu.getAttribute('action'), {method: 'POST', body: veri}).then(function (r) {
+      if (r.redirected) throw new Error('Oturumunuz kapanmış. Yeniden giriş yapıp tekrar gönderin.');
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) throw new Error(j.hata || 'Bildirim gönderilemedi. Biraz sonra yeniden deneyin.');
+      });
+    }).then(function () {
+      document.getElementById('bildir-mesaj').value = ''; goster(false);
+      yaz('basari', 'Bildiriminiz yöneticiye iletildi. Teşekkürler.');
+    }).catch(function (h) {
+      yaz('hata', h instanceof TypeError ? 'Bağlantı kurulamadı. Yazdığınız duruyor, yeniden deneyin.' : h.message);
+    }).finally(function () { gonder.disabled = false; });
+  });
+})();
+</script>
 {% block yonetici %}{% endblock %}
 {% endblock %}

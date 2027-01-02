@@ -18,7 +18,7 @@ from datetime import date
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from enflasyon import veritabani as vt
@@ -39,7 +39,9 @@ OKUR_MENU = [("/", "📈", "Genel bakış"), ("/barinma", "🏠", "Barınma"), (
 YONETICI_MENU = [("/yonetici/kilavuz", "📘", "Kullanma kılavuzu"), ("/yonetici", "🛠️", "Panel"), ("/yonetici/fiyat", "✍️", "Fiyat girişi"),
                  ("/yonetici/urunler", "📦", "Ürünler"), ("/yonetici/eksik", "🧩", "Eksik veri"),
                  ("/yonetici/onay", "✅", "Onay bekleyenler"),
-                 ("/yonetici/yayimla", "📤", "Hesapla ve yayımla")]
+                 ("/yonetici/yayimla", "📤", "Hesapla ve yayımla"), ("/yonetici/bildirimler", "❗", "Bildirimler")]
+BILDIRIM_SAYI_SN = 60      # menüdeki bekleyen bildirim sayısı en çok bu kadar saniye saklanır
+_bildirim_sayisi: dict[str, float] = {}
 
 
 def _ortam(ad: str) -> str:
@@ -60,9 +62,23 @@ def _sayfa(request: Request, ad: str, durum_kodu: int = 200, **baglam) -> HTMLRe
     yonetici = giris_yapildi(request)
     il = request.query_params.get("il") or ""
     return sablon.TemplateResponse(request, ad, {
-        "okur_menu": OKUR_MENU, "yonetici_menu": YONETICI_MENU if yonetici else [],
+        "okur_menu": OKUR_MENU, "yonetici_menu": _yonetici_menusu() if yonetici else [],
         "yonetici": yonetici, "yonetici_kapali": yonetici_kapali(), "yol": request.url.path,
         "il_param": f"?il={quote(il)}" if il else "", "vega": _vega_surumleri(), **baglam}, status_code=durum_kodu)
+
+
+def _yonetici_menusu() -> list[tuple[str, str, str]]:
+    """Yönetici menüsü; "Bildirimler" yanında bekleyen bildirim sayısıyla."""
+    from enflasyon.bildirim import bekleyen_sayisi
+    if time.monotonic() - _bildirim_sayisi.get("an", float("-inf")) > BILDIRIM_SAYI_SN:
+        try:
+            _bildirim_sayisi["sayi"] = bekleyen_sayisi(PROJE)
+        except Exception:          # veritabanına ulaşılamıyorsa menü sayısız görünür
+            _bildirim_sayisi["sayi"] = 0
+        _bildirim_sayisi["an"] = time.monotonic()
+    n = int(_bildirim_sayisi["sayi"])
+    return [(yol, ikon, f"{ad} ({n})" if n and yol == "/yonetici/bildirimler" else ad)
+            for yol, ikon, ad in YONETICI_MENU]
 
 
 def _vega_surumleri() -> dict:
@@ -520,6 +536,53 @@ async def onay_gonder(request: Request):
     except ValueError as e:  # GirisHatasi da bir ValueError
         return _onay_sayfasi(request, hata=str(e))
     return _onay_sayfasi(request, mesaj="\n".join(mesajlar))
+
+
+# --- Sorun bildirimleri -------------------------------------------------------
+def _bildirim_sayfasi(request: Request, durum_kodu: int = 200, **ek) -> HTMLResponse:
+    from enflasyon.bildirim import bildirimleri_oku
+    bekleyen, cozulen = bildirimleri_oku(PROJE)
+    for r in [*bekleyen, *cozulen]:
+        yol = (r["adres"] or "").split("?")[0]
+        # adres form gönderilen bir alt yolsa (…/urunler/ekle) bağlantı ana sayfasına gider
+        eslesen = max((m for m in YONETICI_MENU if yol == m[0] or yol.startswith(m[0] + "/")),
+                      key=lambda m: len(m[0]), default=None)
+        r["sayfa"] = eslesen[2] if eslesen else ""
+        r["baglanti"] = (r["adres"] if yol == eslesen[0] else eslesen[0]) if eslesen else ""
+        r["zaman"] = str(r["zaman"])[:16].replace("T", " ")
+    _bildirim_sayisi.update(sayi=len(bekleyen), an=time.monotonic())
+    return _sayfa(request, "yonetici/bildirimler.html", durum_kodu, bekleyen=bekleyen, cozulen=cozulen, **ek)
+
+
+@app.get("/yonetici/bildirimler", response_class=HTMLResponse)
+def bildirimler(request: Request):
+    _yonetici(request)
+    return _bildirim_sayfasi(request)
+
+
+@app.post("/yonetici/bildirimler")
+def bildirim_gonder(request: Request, mesaj: str = Form(""), bildiren: str = Form(""), adres: str = Form(""),
+                    arka: str = Form("")):
+    """Üst şeritteki kutudan gelir. arka=1: sayfa yenilenmeden gönderilir (yarım kalan form kaybolmasın)."""
+    _yonetici(request)
+    from enflasyon.bildirim import bildirim_ekle
+    try:
+        bildirim_ekle(PROJE, mesaj, bildiren, adres)
+    except y.GirisHatasi as e:
+        return JSONResponse({"hata": str(e)}, 400) if arka else _bildirim_sayfasi(request, 400, hata=str(e))
+    _bildirim_sayisi.clear()
+    return JSONResponse({"tamam": True}) if arka else _bildirim_sayfasi(request, mesaj="Bildiriminiz kaydedildi.")
+
+
+@app.post("/yonetici/bildirimler/durum", response_class=HTMLResponse)
+def bildirim_durumu(request: Request, bildirim_id: int = Form(...), cozuldu: str = Form("")):
+    _yonetici(request)
+    from enflasyon.bildirim import durum_degistir
+    try:
+        durum_degistir(PROJE, bildirim_id, cozuldu == "1")
+    except y.GirisHatasi as e:
+        return _bildirim_sayfasi(request, 400, hata=str(e))
+    return _bildirim_sayfasi(request, mesaj="Çözüldü olarak işaretlendi." if cozuldu == "1" else "Yeniden bekleyenlere alındı.")
 
 
 # --- Hesapla ve yayımla -------------------------------------------------------

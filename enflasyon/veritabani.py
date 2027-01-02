@@ -187,6 +187,19 @@ belgeler = Table(
     Column("kayit_zamani", Text, nullable=False),
 )
 
+# Yönetici sayfalarındaki "Sorun bildir" düğmesiyle yazılan bildirimler (enflasyon/bildirim.py).
+# Çözülen kayıt silinmez, cozuldu=1 olur. RLS açık; okur kullanıcısı göremez.
+bildirimler = Table(
+    "bildirimler", meta,
+    Column("bildirim_id", Integer, primary_key=True),
+    Column("mesaj", Text, nullable=False),
+    Column("bildiren", Text, nullable=False),
+    Column("adres", Text),                              # bildirimin yazıldığı sayfa (ör. /yonetici/eksik?il=ankara)
+    Column("zaman", Text, nullable=False),
+    Column("cozuldu", Integer, nullable=False, default=0),
+    Column("cozum_zamani", Text),
+)
+
 ESKI_HESAPLAMA_ILI = "istanbul"
 
 

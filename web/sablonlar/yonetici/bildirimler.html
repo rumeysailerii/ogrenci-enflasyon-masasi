@@ -1,0 +1,19 @@
+{% extends "yonetici/_taban.html" %}
+{% from "_parcalar.html" import mesajlar %}
+{% macro satirlar(liste, hedef, dugme) %}
+<div class="tablo-kap"><table>
+  <tr><th>tarih</th><th>bildiren</th><th>sayfa</th><th>sorun</th><th></th></tr>
+  {% for r in liste %}<tr><td style="white-space:nowrap">{{ r.zaman }}</td><td>{{ r.bildiren }}</td>
+    <td>{% if r.baglanti %}<a href="{{ r.baglanti }}">{{ r.sayfa }}</a>{% else %}—{% endif %}</td>
+    <td style="white-space:pre-line;overflow-wrap:anywhere">{{ r.mesaj }}</td>
+    <td><form method="post" action="/yonetici/bildirimler/durum"><input type="hidden" name="bildirim_id" value="{{ r.bildirim_id }}"><input type="hidden" name="cozuldu" value="{{ hedef }}"><button type="submit">{{ dugme }}</button></form></td></tr>{% endfor %}
+</table></div>
+{% endmacro %}
+{% block yonetici %}
+<h1>❗ Bildirimler</h1>
+{{ mesajlar(mesaj, hata) }}
+<p>Ekip üyelerinin “Sorun bildir” düğmesiyle yazdıkları burada toplanır. Sorun giderilince “Çözüldü”ye basın; kayıt silinmez.</p>
+{% if bekleyen %}<h2>Bekleyenler <span class="rozet">{{ bekleyen|length }}</span></h2>{{ satirlar(bekleyen, 1, 'Çözüldü') }}
+{% else %}<div class="mesaj basari">Bekleyen bildirim yok.</div>{% endif %}
+{% if cozulen %}<details><summary>Çözülenler ({{ cozulen|length }})</summary>{{ satirlar(cozulen, 0, 'Yeniden aç') }}</details>{% endif %}
+{% endblock %}
