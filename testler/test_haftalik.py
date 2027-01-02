@@ -93,6 +93,29 @@ def test_eksik_veri_raporu(proje):
     assert rapor["mcdonalds__citir_tavuk_burger_menu"]["durum"] == "gozlem_yok"
 
 
+def test_eksik_veri_aylik_ve_ay_ici(proje):
+    """Kira o ay girilene kadar her hafta eksik görünür; kırtasiyede sondan bir önceki hafta ay sonu sayılır."""
+    from enflasyon.raporlar import eksik_veri_haftalari
+    ayar = ayarlari_oku(proje)
+    urunler = [u for u in urunleri_oku(proje, ayar) if aktif_mi(u)]
+    m = vt.proje_motoru(proje, ayar)
+    vt.katalogu_esitle(m, urunler)
+    kira, girilen_kira = [u["urun_id"] for u in urunler if u["anket_kategorisi"] == "barinma"][:2]
+    erken, gec = [u["urun_id"] for u in urunler if u["anket_kategorisi"] == "kirtasiye"][:2]
+    with m.begin() as bag:
+        for uid in (kira, girilen_kira, erken, gec):
+            _gozlem(bag, uid, "gecerli", "2026-11-25")
+        _gozlem(bag, girilen_kira, "gecerli", "2026-12-16")
+        _gozlem(bag, erken, "gecerli", "2026-12-16")    # W51: ay sonu sayılmaz
+        _gozlem(bag, gec, "gecerli", "2026-12-24")      # W52: ay sonu sayılır
+    haftalar = [f"2026-W{n}" for n in range(49, 54)]
+    _, raporlar = eksik_veri_haftalari(proje, haftalar)
+    eksik = {h: {r["urun_id"] for r in raporlar[h]} for h in haftalar}
+    assert all(kira in eksik[h] and girilen_kira not in eksik[h] for h in haftalar)
+    assert [h for h in haftalar if erken in eksik[h]] == ["2026-W49", "2026-W53"]
+    assert [h for h in haftalar if gec in eksik[h]] == ["2026-W49"]
+
+
 def test_excel_ve_haftalik_is(proje, monkeypatch):
     from enflasyon import cekim, haftalik
     cagrilar = []

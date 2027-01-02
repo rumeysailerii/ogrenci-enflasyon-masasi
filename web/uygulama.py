@@ -436,7 +436,7 @@ def eksik(request: Request, hafta: str = "", il: str = TUM_ILLER, manuel: str = 
 
     from web.grafik import ad
     from enflasyon.endeks import hafta_baslangici, hafta_kodu
-    from enflasyon.raporlar import eksik_veri_haftalari, ozet
+    from enflasyon.raporlar import eksik_veri_haftalari, listelenir_mi, ozet
     hafta = (hafta or hafta_kodu(date.today())).strip()
     ortak = dict(hafta=hafta, haftalar=_hafta_secenekleri(), il=il, il_secenekleri=_il_secenekleri(), manuel=manuel,
                  kategori=kategori, grup=grup)
@@ -468,11 +468,15 @@ def eksik(request: Request, hafta: str = "", il: str = TUM_ILLER, manuel: str = 
         for h in matris_haftalari:
             eks = [r for r in raporlar[h] if (not manuel or r["veri_girisi"] == "manuel")
                    and (not k or r["anket_kategorisi"] == k)]
-            # o hafta izlenen ürünler (kataloğa sonradan eklenenler önceki haftalarda sayılmaz)
-            t = sum(1 for u in temel if (not k or u["anket_kategorisi"] == k) and u["baslangic_haftasi"] <= h)
+            # o hafta izlenen ürünler (sonradan eklenenler önceki haftalarda, kırtasiye ay ortasında sayılmaz)
+            t = sum(1 for u in temel if (not k or u["anket_kategorisi"] == k) and u["baslangic_haftasi"] <= h
+                    and listelenir_mi(u, h))
             hucreler.append({"hafta": h, "eksik": len(eks), "toplam": t,
                              "oran": len(eks) / t if t else 0})
         satirlar.append({"kod": k, "ad": ad(k) if k else "Tümü", "hucreler": hucreler})
+    # Seçilen kategori izleniyor ama bu hafta aranmıyor mu (kırtasiye, ay ortası)? "Eksik yok" denmesin.
+    aranmiyor = any(u["anket_kategorisi"] == kategori and u["baslangic_haftasi"] <= hafta and not listelenir_mi(u, hafta)
+                    for u in temel)
     matris = {"haftalar": [(h, okur.hafta_tarihi(h)) for h in matris_haftalari], "satirlar": satirlar}
 
     gruplar = sorted({u["grup"] for u in temel if not kategori or u["anket_kategorisi"] == kategori})
@@ -484,7 +488,7 @@ def eksik(request: Request, hafta: str = "", il: str = TUM_ILLER, manuel: str = 
     for r in sorted(rapor, key=lambda r: (ad(r["anket_kategorisi"]), r["grup"], r["isletme_magaza"], r["urun"])):
         bolumler.setdefault(r["kategori_adi"], []).append(r)
     return _sayfa(request, "yonetici/eksik.html", rapor=rapor, bolumler=bolumler, ozet=ozet(rapor), matris=matris,
-                  hafta_adi=okur.hafta_tarihi(hafta),
+                  aranmiyor=aranmiyor, hafta_adi=okur.hafta_tarihi(hafta),
                   kategori_secenekleri=[("", "Tüm kategoriler"), *((k, ad(k)) for k in kategoriler)],
                   grup_secenekleri=[("", "Tüm gruplar"), *((g, g) for g in gruplar)], **ortak)
 

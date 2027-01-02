@@ -6,9 +6,9 @@ listeler ve nedenini Türkçe açıklar. İki işe yarar:
   1) Otomatik çekimde neyin ters gittiğini görmek (bulunamadı, engellendi, ...).
   2) Gönüllüler için "bu hafta elle girilecek fiyatlar" kontrol listesi.
 
-Aylık izlenen ürünler (kira …) yalnız AYIN İLK HAFTASINDA listelenir; o ay içinde geçerli bir
-fiyatı varsa eksik sayılmaz. "Ay içi" kategorilerin ürünleri (ayarlar → endeks.ay_ici_kategoriler;
-kırtasiye) yalnız ayın İLK ve SON haftasında, o haftanın fiyatı yoksa listelenir.
+Aylık izlenen ürünler (kira …) o ay içinde geçerli bir fiyatı girilene kadar ayın HER haftasında
+listelenir. "Ay içi" kategorilerin ürünleri (ayarlar → endeks.ay_ici_kategoriler; kırtasiye) yalnız
+ayın İLK ve SON haftasında listelenir; sondan bir önceki haftada girilen fiyat da ay sonu sayılır.
 """
 from __future__ import annotations
 
@@ -76,16 +76,24 @@ def manuel_mi(u: dict) -> bool:
 
 
 def listelenir_mi(u: dict, hafta: str) -> bool:
-    """Ürün o haftanın eksik veri listesine girer mi? Haftalık: her hafta. Aylık: ayın ilk haftası.
-    Ay içi (kırtasiye): ayın ilk ve son haftası."""
-    if u["cekim_sikligi"] != "aylik":
+    """Ürün o haftanın eksik veri listesine girer mi? Haftalık ve aylık: her hafta (aylık ürün
+    o ay fiyatı girilince eksik sayılmaz). Ay içi (kırtasiye): ayın ilk ve son haftası."""
+    if not u.get("_ay_ici"):
         return True
     haftalar = ayin_haftalari(hafta_ayi(hafta))
-    return hafta in (haftalar[0], haftalar[-1]) if u.get("_ay_ici") else hafta == haftalar[0]
+    return hafta in (haftalar[0], haftalar[-1])
+
+
+def _sayilan_haftalar(hafta: str) -> set[str]:
+    """Ay içi ürünlerde (kırtasiye) hangi haftaların fiyatı o haftanınki sayılır? Ayın son haftasında
+    bir önceki hafta da kabul edilir (ör. 24 Aralık girişi Aralık'ın ay sonu fiyatıdır)."""
+    haftalar = ayin_haftalari(hafta_ayi(hafta))
+    return {hafta, haftalar[-2]} if hafta == haftalar[-1] else {hafta}
 
 
 def _rapor(urunler: dict, satirlar: list, hafta: str) -> list[dict]:
     ay = hafta_ayi(hafta)
+    ay_ici_haftalar = _sayilan_haftalar(hafta)
     bu_donem: dict[str, list] = {}
     son_gecerli: dict[str, str] = {}
     for s in satirlar:
@@ -94,7 +102,7 @@ def _rapor(urunler: dict, satirlar: list, hafta: str) -> list[dict]:
             son_gecerli[s["urun_id"]] = max(son_gecerli.get(s["urun_id"], ""), s["gozlem_tarihi"])
         u = urunler[s["urun_id"]]
         aylik = u["cekim_sikligi"] == "aylik" and not u.get("_ay_ici")      # ay içi ürün: o haftanın fiyatı aranır
-        if (aylik and f"{t.year}-{t.month:02d}" == ay) or (not aylik and hafta_kodu(t) == hafta):
+        if (aylik and f"{t.year}-{t.month:02d}" == ay) or (not aylik and hafta_kodu(t) in (ay_ici_haftalar if u.get("_ay_ici") else {hafta})):
             bu_donem.setdefault(s["urun_id"], []).append(s)
 
     rapor = []
@@ -138,11 +146,11 @@ def eksik_veri_raporu(proje: Path, hafta: str | None = None, test_dahil: bool = 
 def eksik_veri_haftalari(proje: Path, haftalar: list[str], test_dahil: bool = False,
                          il: str | None = None) -> tuple[list[dict], dict[str, list[dict]]]:
     """Birden çok haftanın eksik veri raporu, veritabanı bir kez okunarak.
-    Döner: (aktif ürünler [urun_id, anket_kategorisi, grup, veri_girisi, baslangic_haftasi], {hafta: rapor})."""
+    Döner: (aktif ürünler [urun_id, anket_kategorisi, grup, veri_girisi, baslangic_haftasi, _ay_ici], {hafta: rapor})."""
     urunler, satirlar = _urunler_ve_gozlemler(proje, test_dahil, il)
     ozet_urunler = [{"urun_id": uid, "anket_kategorisi": u["anket_kategorisi"], "grup": u["grup"],
                      "veri_girisi": "manuel" if manuel_mi(u) else "otomatik",
-                     "baslangic_haftasi": u.get("_baslangic_haftasi") or ""} for uid, u in urunler.items()]
+                     "baslangic_haftasi": u.get("_baslangic_haftasi") or "", "_ay_ici": u.get("_ay_ici")} for uid, u in urunler.items()]
     return ozet_urunler, {h: _rapor(urunler, satirlar, h) for h in haftalar}
 
 
