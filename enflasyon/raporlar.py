@@ -6,9 +6,10 @@ listeler ve nedenini Türkçe açıklar. İki işe yarar:
   1) Otomatik çekimde neyin ters gittiğini görmek (bulunamadı, engellendi, ...).
   2) Gönüllüler için "bu hafta elle girilecek fiyatlar" kontrol listesi.
 
-Aylık izlenen ürünler (kira …) o ay içinde geçerli bir fiyatı girilene kadar ayın HER haftasında
-listelenir. "Ay içi" kategorilerin ürünleri (ayarlar → endeks.ay_ici_kategoriler; kırtasiye) yalnız
-ayın İLK ve SON haftasında listelenir; sondan bir önceki haftada girilen fiyat da ay sonu sayılır.
+Aylık ürünler yalnız ayın İLK ve SON haftasında listelenir. Ayda bir girilenler (kira …) o ay içinde
+geçerli bir fiyatı varsa eksik sayılmaz. "Ay içi" kategorilerin ürünleri (ayarlar →
+endeks.ay_ici_kategoriler; kırtasiye) iki haftada da fiyat ister; sondan bir önceki haftada girilen
+fiyat da ay sonu sayılır.
 """
 from __future__ import annotations
 
@@ -76,9 +77,9 @@ def manuel_mi(u: dict) -> bool:
 
 
 def listelenir_mi(u: dict, hafta: str) -> bool:
-    """Ürün o haftanın eksik veri listesine girer mi? Haftalık ve aylık: her hafta (aylık ürün
-    o ay fiyatı girilince eksik sayılmaz). Ay içi (kırtasiye): ayın ilk ve son haftası."""
-    if not u.get("_ay_ici"):
+    """Ürün o haftanın eksik veri listesine girer mi? Haftalık: her hafta.
+    Aylık (kira, kırtasiye …): ayın ilk ve son haftası."""
+    if u["cekim_sikligi"] != "aylik":
         return True
     haftalar = ayin_haftalari(hafta_ayi(hafta))
     return hafta in (haftalar[0], haftalar[-1])
@@ -146,11 +147,11 @@ def eksik_veri_raporu(proje: Path, hafta: str | None = None, test_dahil: bool = 
 def eksik_veri_haftalari(proje: Path, haftalar: list[str], test_dahil: bool = False,
                          il: str | None = None) -> tuple[list[dict], dict[str, list[dict]]]:
     """Birden çok haftanın eksik veri raporu, veritabanı bir kez okunarak.
-    Döner: (aktif ürünler [urun_id, anket_kategorisi, grup, veri_girisi, baslangic_haftasi, _ay_ici], {hafta: rapor})."""
+    Döner: (aktif ürünler [urun_id, anket_kategorisi, grup, veri_girisi, baslangic_haftasi, cekim_sikligi], {hafta: rapor})."""
     urunler, satirlar = _urunler_ve_gozlemler(proje, test_dahil, il)
     ozet_urunler = [{"urun_id": uid, "anket_kategorisi": u["anket_kategorisi"], "grup": u["grup"],
                      "veri_girisi": "manuel" if manuel_mi(u) else "otomatik",
-                     "baslangic_haftasi": u.get("_baslangic_haftasi") or "", "_ay_ici": u.get("_ay_ici")} for uid, u in urunler.items()]
+                     "baslangic_haftasi": u.get("_baslangic_haftasi") or "", "cekim_sikligi": u["cekim_sikligi"]} for uid, u in urunler.items()]
     return ozet_urunler, {h: _rapor(urunler, satirlar, h) for h in haftalar}
 
 

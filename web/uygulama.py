@@ -468,13 +468,13 @@ def eksik(request: Request, hafta: str = "", il: str = TUM_ILLER, manuel: str = 
         for h in matris_haftalari:
             eks = [r for r in raporlar[h] if (not manuel or r["veri_girisi"] == "manuel")
                    and (not k or r["anket_kategorisi"] == k)]
-            # o hafta izlenen ürünler (sonradan eklenenler önceki haftalarda, kırtasiye ay ortasında sayılmaz)
+            # o hafta izlenen ürünler (sonradan eklenenler önceki haftalarda, aylık ürünler ay ortasında sayılmaz)
             t = sum(1 for u in temel if (not k or u["anket_kategorisi"] == k) and u["baslangic_haftasi"] <= h
                     and listelenir_mi(u, h))
             hucreler.append({"hafta": h, "eksik": len(eks), "toplam": t,
                              "oran": len(eks) / t if t else 0})
         satirlar.append({"kod": k, "ad": ad(k) if k else "Tümü", "hucreler": hucreler})
-    # Seçilen kategori izleniyor ama bu hafta aranmıyor mu (kırtasiye, ay ortası)? "Eksik yok" denmesin.
+    # Seçilen kategori izleniyor ama bu hafta aranmıyor mu (kira, kırtasiye: ay ortası)? "Eksik yok" denmesin.
     aranmiyor = any(u["anket_kategorisi"] == kategori and u["baslangic_haftasi"] <= hafta and not listelenir_mi(u, hafta)
                     for u in temel)
     matris = {"haftalar": [(h, okur.hafta_tarihi(h)) for h in matris_haftalari], "satirlar": satirlar}

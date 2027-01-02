@@ -28,7 +28,7 @@ h2.bolum{font-size:1.05rem;margin:1.6rem 0 .4rem}
 
 {% if matris %}
 <h2 class="bolum">Haftalara ve kategorilere göre</h2>
-<p class="not">Her hücre: geçerli fiyatı olmayan ürün / toplam ürün. Yeşil tamam, sarı birkaç eksik, kırmızı dörtte birden fazlası eksik; “—” o hafta toplanmıyor. Ayda bir girilen ürünler (kira gibi) o ay fiyatı girilene kadar her hafta eksik görünür. Kırtasiye ayın ilk ve son haftasında aranır; sondan bir önceki haftada girilen fiyat da ay sonu sayılır. Hücreye tıklayınca o hafta ve kategorinin listesi açılır.</p>
+<p class="not">Her hücre: geçerli fiyatı olmayan ürün / toplam ürün. Yeşil tamam, sarı birkaç eksik, kırmızı dörtte birden fazlası eksik; “—” o hafta toplanmıyor. Kira ve kırtasiye yalnızca ayın ilk ve son haftasında aranır. Kira o ay bir kez girildiyse tamamdır. Kırtasiye iki haftada da girilir; sondan bir önceki haftada girilen fiyat da ay sonu sayılır. Hücreye tıklayınca o hafta ve kategorinin listesi açılır.</p>
 <div class="tablo-kap"><table class="matris">
   <tr><th>Kategori</th>{% for h, ad in matris.haftalar %}<th>{{ ad }}</th>{% endfor %}</tr>
   {% for s in matris.satirlar %}
@@ -54,6 +54,6 @@ h2.bolum{font-size:1.05rem;margin:1.6rem 0 .4rem}
       <td>{{ 'elle' if r.veri_girisi == 'manuel' else 'otomatik' }}</td><td>{{ r.neden }}</td><td>{{ r.son_gecerli_fiyat_tarihi }}</td><td class="s">{{ r.kac_haftadir_eksik }}</td></tr>{% endfor %}
   </table></div>
   {% endfor %}
-{% elif not hata and aranmiyor %}<div class="mesaj uyari">Bu kategoride seçilen hafta toplanması gereken ürün yok. Kırtasiye yalnızca ayın ilk ve son haftasında aranır.</div>
+{% elif not hata and aranmiyor %}<div class="mesaj uyari">Bu kategoride seçilen hafta toplanması gereken ürün yok. Kira ve kırtasiye yalnızca ayın ilk ve son haftasında aranır.</div>
 {% elif not hata %}<div class="mesaj basari">Seçilen hafta{% if kategori or grup %} ve filtrede{% endif %} eksik veri yok.</div>{% endif %}
 {% endblock %}

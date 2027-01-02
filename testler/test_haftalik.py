@@ -94,7 +94,7 @@ def test_eksik_veri_raporu(proje):
 
 
 def test_eksik_veri_aylik_ve_ay_ici(proje):
-    """Kira o ay girilene kadar her hafta eksik görünür; kırtasiyede sondan bir önceki hafta ay sonu sayılır."""
+    """Aylık ürünler ayın ilk ve son haftasında aranır; kırtasiyede sondan bir önceki hafta ay sonu sayılır."""
     from enflasyon.raporlar import eksik_veri_haftalari
     ayar = ayarlari_oku(proje)
     urunler = [u for u in urunleri_oku(proje, ayar) if aktif_mi(u)]
@@ -111,7 +111,8 @@ def test_eksik_veri_aylik_ve_ay_ici(proje):
     haftalar = [f"2026-W{n}" for n in range(49, 54)]
     _, raporlar = eksik_veri_haftalari(proje, haftalar)
     eksik = {h: {r["urun_id"] for r in raporlar[h]} for h in haftalar}
-    assert all(kira in eksik[h] and girilen_kira not in eksik[h] for h in haftalar)
+    assert [h for h in haftalar if kira in eksik[h]] == ["2026-W49", "2026-W53"]
+    assert not any(girilen_kira in eksik[h] for h in haftalar)
     assert [h for h in haftalar if erken in eksik[h]] == ["2026-W49", "2026-W53"]
     assert [h for h in haftalar if gec in eksik[h]] == ["2026-W49"]
 
